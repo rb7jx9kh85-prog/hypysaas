@@ -1,6 +1,6 @@
 # TrendySaaS
 
-TrendySaaS aide à choisir une idée de micro-SaaS et à la valider auprès de prospects. Le domaine de marque est `trndsaas.com`.
+TrendySaaS aide à choisir une idée de micro-SaaS et à la valider auprès de prospects. Le domaine de marque est `trndysaas.com`.
 
 ## Démarrage local
 

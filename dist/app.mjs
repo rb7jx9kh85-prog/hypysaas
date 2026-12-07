@@ -163,7 +163,7 @@ function bindDossier(d, example) {
     }
   };
   document.querySelector('#download').onclick = () => {
-    const content = example ? markdown(d).replace('trndsaas.com ·','Exemple de dossier · trndsaas.com ·') : markdown(d);
+    const content = example ? markdown(d).replace('trndysaas.com ·','Exemple de dossier · trndysaas.com ·') : markdown(d);
     const url = URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));
     const link = document.createElement('a');
     link.href = url;

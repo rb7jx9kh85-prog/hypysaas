@@ -73,7 +73,7 @@ export function markdown(d) {
   const {idea} = d;
   return [
     `# ${idea.name} — Dossier de lancement TrendySaaS`,
-    'trndsaas.com · Sélection éditoriale et dossier généré par règles.',
+    'trndysaas.com · Sélection éditoriale et dossier généré par règles.',
     `## Premier pas\n${d.today}`,
     `## Offre\n- Cible : ${idea.target}\n- Problème : ${idea.problem}\n- Proposition : ${idea.summary}\n- Prix à tester : ${priceLabel(idea)} (hypothèse)\n- Validation sous 48 h : ${idea.validation}`,
     `## MVP\n${d.scope}\n\n${idea.features.map(x=>'- '+x).join('\n')}\n\nÉcrans : ${idea.screens.join(', ')}.`,
