@@ -65,7 +65,8 @@ export function makeDossier(idea, profile) {
     `L’invitation · « Je cherche deux personnes pour tester ${idea.name} sur un vrai cas. ${idea.summary} Je propose ${priceLabel(idea)} pour le pilote. Partant pour en parler dix minutes ? »`,
   ];
   const message = `Bonjour [prénom], je prépare ${idea.name} pour les ${idea.target}. Je cherche à comprendre comment vous gérez un cas comme « ${idea.scene} ». Ça vous est arrivé récemment ? Auriez-vous dix minutes cette semaine pour m’expliquer votre méthode ? Si le prototype vous aide, je propose un pilote à ${priceLabel(idea)}.`;
-  const today = `${sourcing} Envoie le message ci-dessous au premier contact aujourd’hui.${bridge}`;
+  const deadline = profile.deadline && profile.deadline!=='aujourd’hui' ? ` Cherche à obtenir un premier échange ${profile.deadline}.` : '';
+  const today = `${sourcing} Envoie le message ci-dessous au premier contact aujourd’hui.${deadline}${bridge}`;
   return {idea, profile, scope, prompt, weeks, scripts, message, today, channel: introByChannel[profile.channel]};
 }
 export function markdown(d) {

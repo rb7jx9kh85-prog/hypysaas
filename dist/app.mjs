@@ -1,10 +1,13 @@
 import {catalog, demo, questions, optionLabel} from './catalog.mjs';
 import {complete, difficultyLabel, makeDossier, markdown, priceLabel, rank} from './engine.mjs';
+import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './journey.mjs';
+import {animateIdeas, landing, uiText} from './landing.mjs';
 
 const storageKey = 'trendysaas.v1';
 const main = document.querySelector('#main');
-const resume = document.querySelector('#resume');
-let state = {profile:{}, step:0, last:null};
+const language = document.querySelector('#language');
+const signOut = document.querySelector('#sign-out');
+let state = {profile:{}, step:0, last:null, lang:'fr', journey:{answers:{},step:0}};
 let resultsProfile = null;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -12,6 +15,10 @@ try {
     state = {...state, ...saved, step:Math.max(0, Math.min(4, saved.step))};
   }
 } catch {}
+if (!Number.isInteger(state.journey?.step) || !state.journey?.answers) state.journey={step:0,answers:{}};
+state.journey.step = Math.max(0,Math.min(journeyLength-1,state.journey.step));
+language.value = state.lang || 'fr';
+if (!language.value) language.value = 'fr';
 const save = () => {
   try { localStorage.setItem(storageKey, JSON.stringify(state)); }
   catch {}
@@ -29,32 +36,25 @@ const metrics = ({idea,fit,feasibility,reach}) => `<div class="metrics">
 const action48 = idea => `<div class="validation"><strong>Ton test sous 48 h</strong>${idea.validation}</div>`;
 
 function home() {
-  const steps = [
-    ['<path d="M4 6h16M4 12h16M4 18h10"/><path d="M8 4v4M15 10v4M11 16v4"/>','Décris ton profil','Cinq réponses sur tes compétences, ton temps et les personnes que tu peux joindre.'],
-    ['<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15l3-3 2 2 3-5"/>','Compare trois idées','Repère le client, la charge du MVP et l’hypothèse de prix à tester.'],
-    ['<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="m9 11.5 2 2 4-4"/>','Teste une offre','Ouvre ton dossier et contacte tes premiers prospects avec un message prêt à adapter.'],
-  ];
-  return `
-    <section class="hero"><div class="shell hero-grid">
-      <div><p class="eyebrow">Micro-SaaS · De l’idée au premier test</p>
-        <h1>Trouve ton idée de SaaS. <span class="accent">Sache quoi faire demain.</span></h1>
-        <p class="lead">Cinq réponses, trois pistes adaptées à ton profil et une action concrète pour vérifier si quelqu’un paierait.</p>
-        <div class="actions"><a class="button" href="#questionnaire">Trouver mes idées</a><a class="button secondary" href="#exemple">Voir un exemple de dossier</a></div>
-        <p class="fineprint">Recommandations gratuites · Sans compte</p>
-      </div>
-      <aside class="preview" aria-label="Aperçu du résultat"><div class="preview-top"><span>Recommandation</span><span class="pill">Exemple</span></div>
-        <div class="preview-body"><span class="pill">${sample.total} % de compatibilité</span><h3>${sample.idea.name}</h3><p>${sample.idea.summary}</p>${metrics(sample)}${action48(sample.idea)}</div>
-      </aside>
-    </div></section>
-    <section class="section shell" id="methode" tabindex="-1"><p class="eyebrow">La méthode</p><h2>Du profil au test terrain</h2><div class="method-grid">
-      ${steps.map(([icon,title,desc])=>`<article class="card"><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span><h3>${title}</h3><p>${desc}</p></article>`).join('')}
-    </div></section>
-    <section class="faq-section section" id="faq" tabindex="-1"><div class="shell faq-wrap"><h2>Questions fréquentes</h2>
-      <details><summary>Est-ce que je dois savoir coder ?</summary><p>Tu peux commencer avec un formulaire, une maquette ou un service manuel. Le classement tient compte de ton niveau et ton dossier décrit un premier flux à tester.</p></details>
-      <details><summary>Qu’est-ce que je reçois dans le dossier ?</summary><p>Une offre avec un prix à tester, le périmètre du MVP, un prompt copiable, un plan sur 30 jours, trois scripts vidéo et un message de prise de contact. Le dossier se télécharge en Markdown.</p></details>
-      <details><summary>Comment les idées sont-elles recommandées ?</summary><p>Un moteur local classe ${catalog.length} idées éditoriales selon ton secteur, ton temps, ton niveau, tes contacts et ton canal. Des modèles de texte adaptent chaque dossier à tes réponses. Les scores mesurent la compatibilité avec ton profil.</p></details>
-      <details><summary>Combien ça coûte ?</summary><p>Les trois recommandations sont gratuites. L’offre publique prévue est de 19 € en paiement unique pour le dossier complet. Le dossier est gratuit dans cette version privée.</p></details>
-    </div></section>`;
+  const preview = `<aside class="preview" aria-label="Aperçu du résultat"><div class="preview-top"><span>Recommandation</span><span class="pill">Exemple</span></div>
+    <div class="preview-body"><span class="pill">${sample.total} % de compatibilité</span><h3>${sample.idea.name}</h3><p>${sample.idea.summary}</p>${metrics(sample)}${action48(sample.idea)}</div></aside>`;
+  return landing(language.value,preview);
+}
+function space(lastIdea) {
+  const journey = state.journey;
+  const name = journey.nickname?.trim();
+  const position = Math.min(19, journey.question ?? 1);
+  return `<section class="flow narrow"><div class="card space-card"><p class="eyebrow">Ton espace sur cet appareil</p>
+    <h1>${name && !journey.signedOut ? `Bonjour ${escape(name)}` : 'Reprends ton parcours.'}</h1>
+    <p class="lead">${journey.signedOut ? 'Tu peux rouvrir ton espace pour retrouver les données enregistrées sur cet appareil.' : (journey.step&&!journey.done?`Ton parcours est sauvegardé. Tu en étais à la question ${position} sur 19.`:'Tes réponses et ton dernier dossier sont sauvegardés dans ce navigateur.')}</p>
+    <div class="actions">${journey.signedOut ? '<button class="button" id="open-space">Rouvrir mon espace</button>' : `<a class="button" href="#parcours">${journey.done?'Revoir les formules':journey.step?'Reprendre où j’en étais':'Commencer le parcours'}</a>${!journey.done&&journey.step?'<button class="button secondary" id="restart">Revenir au début</button>':''}${lastIdea?'<a class="button secondary" href="#dossier">Ouvrir mon dernier dossier</a>':''}${complete(state.profile)?'<a class="button secondary" href="#idees">Voir mes trois idées</a>':''}`}</div>
+    ${name&&!journey.signedOut?'<button class="button secondary" id="sign-out-local" type="button">Se déconnecter de l’espace local</button>':''}<p class="fineprint">L’accès au site privé reste lié à ta session ChatGPT.</p></div></section>`;
+}
+function legal(route) {
+  const refund = route==='remboursement';
+  return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrendySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
+  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrendySaaS est un outil de préparation de projets, hébergé avec ChatGPT Sites.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier restent dans le stockage local de ton navigateur. Tu peux les effacer depuis les paramètres de ton navigateur. L’autorisation d’accès à cette version privée est gérée par ChatGPT.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
+  <a class="button secondary" href="#accueil">Retour à l’accueil</a></article></section>`;
 }
 
 function quiz() {
@@ -96,7 +96,7 @@ function dossier(d, example) {
       <article class="card wide"><h2>Prompt de construction</h2><p>Colle le prompt dans ChatGPT Work ou Codex.</p><pre class="prompt" id="prompt-text" tabindex="0">${escape(d.prompt)}</pre><button class="button secondary" id="copy">Copier le prompt</button><div id="copy-result" role="status" class="copy-status"></div></article>
       <article class="card"><h2>Plan sur 30 jours</h2>${d.weeks.map(([title,desc])=>`<div class="week"><strong>${title}</strong><span>${escape(desc)}</span></div>`).join('')}</article>
       <article class="card" id="acquisition"><h2>Acquisition</h2><p>${d.channel}</p><p><strong>Trois scripts TikTok ou Reels</strong></p><ul>${d.scripts.map(script=>`<li>${escape(script)}</li>`).join('')}</ul><p><strong>Message de prise de contact</strong></p><p class="message">${escape(d.message)}</p></article>
-    </div><p class="fineprint">Dossier produit à partir de règles et de modèles de texte. Offre publique prévue · 19 € en paiement unique.</p>
+    </div><p class="fineprint">Dossier produit à partir de règles et de modèles de texte. Les formules affichées dans le parcours sont indicatives.</p>
   </section>`;
 }
 function bindQuiz() {
@@ -169,9 +169,37 @@ function bindDossier(d, example) {
 function render(focus = true) {
   const route = location.hash.slice(1);
   const lastIdea = catalog.find(idea=>idea.id===state.last?.id);
-  resume.hidden = !(lastIdea && complete(state.last.profile));
+  signOut.hidden = state.journey.signedOut || !state.journey.nickname?.trim();
+  const locale = language.value;
+  document.querySelector('#space-link').textContent = uiText(locale,4);
+  document.querySelector('#nav-cta').textContent = uiText(locale,3);
+  document.querySelector('.nav-actions').lang = locale;
   const activeProfile = resultsProfile ?? state.profile;
-  if (route==='questionnaire' || (route==='idees' && !complete(activeProfile))) {
+  if (route==='parcours') {
+    main.innerHTML = renderJourney(state.journey);
+    bindJourney(state.journey,{save,render,move,done:()=>{
+      state.journey.done = true;
+      state.profile = profileFromJourney(state.journey.answers,state.profile);
+      state.step = 0;
+      save();
+      move('questionnaire');
+    }});
+  } else if (route==='espace') {
+    main.innerHTML = space(lastIdea);
+    document.querySelector('#sign-out-local')?.addEventListener('click',()=>signOut.click());
+    document.querySelector('#open-space')?.addEventListener('click',()=>{
+      state.journey.signedOut = false;
+      save();
+      render();
+    });
+    document.querySelector('#restart')?.addEventListener('click',()=>{
+      state.journey.step = 0;
+      save();
+      move('parcours');
+    });
+  } else if (route==='remboursement'||route==='mentions') {
+    main.innerHTML = legal(route);
+  } else if (route==='questionnaire' || (route==='idees' && !complete(activeProfile))) {
     main.innerHTML = quiz();
     bindQuiz();
   } else if (route==='idees') {
@@ -198,8 +226,10 @@ function render(focus = true) {
     }
   } else {
     main.innerHTML = home();
-    if (route==='methode' || route==='faq') {
+    animateIdeas();
+    if (route==='outils' || route==='faq') {
       const target = document.getElementById(route);
+      target.tabIndex = -1;
       target.focus({preventScroll:true});
       target.scrollIntoView();
       return;
@@ -208,6 +238,15 @@ function render(focus = true) {
   if (focus) main.focus({preventScroll:true});
   window.scrollTo(0,0);
 }
-resume.onclick = () => move('dossier');
+signOut.onclick = () => {
+  state.journey.signedOut = true;
+  save();
+  move('espace');
+};
+language.onchange = () => {
+  state.lang = language.value;
+  save();
+  render(false);
+};
 window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
