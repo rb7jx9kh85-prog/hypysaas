@@ -1,11 +1,7 @@
 import {config,json} from '../server/runtime.mjs';
+import {plans,stripePriceForPlan} from '../server/stripe-catalog.mjs';
 
 const mainUrl = 'https://www.trndysaas.com';
-const plans = {
-  month:{name:'TrndySaaS · 1 mois',amount:2500,interval:1},
-  quarter:{name:'TrndySaaS · 3 mois',amount:4000,interval:3},
-  life:{name:'TrndySaaS · À vie',amount:15000},
-};
 const sessionsUrl = 'https://api.stripe.com/v1/checkout/sessions';
 
 async function getUser(request, settings) {
@@ -42,6 +38,7 @@ export default {
       const requestedPlan=(await request.json().catch(()=>null))?.plan;
       const plan=Object.hasOwn(plans,requestedPlan)?plans[requestedPlan]:null;
       if(!plan) return json({error:'Choisis une formule valide.'},400);
+      const price=await stripePriceForPlan(settings.stripeKey,plan);
       const fields=new URLSearchParams({
         mode:plan.interval?'subscription':'payment',
         client_reference_id:user.id,
@@ -49,15 +46,9 @@ export default {
         cancel_url:`${mainUrl}/#parcours`,
         'metadata[plan]':requestedPlan,
         'line_items[0][quantity]':'1',
-        'line_items[0][price_data][currency]':'eur',
-        'line_items[0][price_data][product_data][name]':plan.name,
-        'line_items[0][price_data][unit_amount]':String(plan.amount),
+        'line_items[0][price]':price,
       });
       if(user.email) fields.set('customer_email',user.email);
-      if(plan.interval){
-        fields.set('line_items[0][price_data][recurring][interval]','month');
-        fields.set('line_items[0][price_data][recurring][interval_count]',String(plan.interval));
-      }
       const response=await fetch(sessionsUrl,{method:'POST',headers,body:fields,signal:AbortSignal.timeout(8000)});
       if(!response.ok) return json({error:'Stripe ne peut pas ouvrir le paiement de test pour le moment.'},502);
       const checkout=await response.json();

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/supabase.mjs --bundle --platform=browser --format=esm --minify --legal-comments=eof --outfile=dist/vendor/supabase.mjs"
+    "build": "esbuild src/supabase.mjs --bundle --platform=browser --format=esm --minify --legal-comments=eof --outfile=dist/vendor/supabase.mjs && node scripts/sync-stripe-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0"
