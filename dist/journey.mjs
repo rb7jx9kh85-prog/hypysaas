@@ -76,7 +76,7 @@ export function offerHTML(selected='quarter') {
       ${plan.id==='quarter'?'<span class="plan-tag">Formule mise en avant</span>':''}</label>`).join('')}</fieldset>
     <div class="offer-note plan-policy"><strong>Garantie de 48 h envisagée</strong><p>Les conditions devront être publiées avant toute activation. <a class="text-link" href="#remboursement">Consulter les conditions</a></p></div>
     <p class="fineprint">Le dossier reste accessible gratuitement. Les tarifs affichés servent au parcours de paiement de test.</p>
-    <div class="stripe-test" hidden><img src="/brands/stripe.svg" width="34" height="22" alt="Stripe"><button type="button" class="button secondary" id="stripe-checkout">Tester le paiement Stripe</button></div><p id="stripe-status" class="small" role="status"></p>
+    <a class="button secondary" href="#studio">Ouvrir le studio</a>
     <div class="offer-details"><h2>Questions sur les formules</h2><div class="faq-wrap">${faqRows(salesFAQ)}</div></div>
   </div>`;
 }

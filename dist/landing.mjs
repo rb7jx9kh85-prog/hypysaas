@@ -1,7 +1,7 @@
 import {faqRows} from './journey.mjs';
 
 const ui = {
-  fr:['Trouve ton idée de SaaS.','Sache quoi faire demain.','Un parcours pour transformer ton profil en trois idées de produit et un premier test à proposer à des clients.','Créer mon business','Mon espace','Voir un exemple de dossier','Les outils pour construire et lancer','Les questions qu’on nous pose souvent'],
+  fr:['Passe de ton idée','à ton premier site.','Décris ton projet en trois champs. Prévisualise ta page, puis exporte le HTML et prépare tes premiers contenus depuis ton studio.','Créer mon site','Mon espace','Voir un exemple de dossier','Les outils pour construire et lancer','Les questions qu’on nous pose souvent'],
   en:['Find your SaaS idea.','Know what to do tomorrow.','Turn your profile into three product ideas and one first test to take to customers.','Start my business','My workspace','See a sample launch plan','Tools to build and launch','Frequently asked questions'],
   de:['Finde deine SaaS-Idee.','Wisse, was du morgen tun kannst.','Entdecke drei Produktideen für dein Profil und einen ersten Kundentest.','Mein Business starten','Mein Bereich','Beispiel ansehen','Tools zum Bauen und Starten','Häufig gestellte Fragen'],
   es:['Encuentra tu idea SaaS.','Ten claro qué hacer mañana.','Convierte tu perfil en tres ideas de producto y una primera prueba con clientes.','Crear mi negocio','Mi espacio','Ver un ejemplo','Herramientas para crear y lanzar','Preguntas frecuentes'],
@@ -16,9 +16,9 @@ const brands = [['github','GitHub','Code'],['vercel','Vercel','Hébergement'],['
 const homeFAQ = [
   ['Une idée partagée peut-elle encore marcher ?', 'Ta force vient des clients que tu connais et du problème précis que tu choisis de résoudre. Commence par parler à des personnes de ta niche et vérifie comment elles gèrent ce problème aujourd’hui.'],
   ['Je ne sais pas coder. À quoi me sert le prompt ?', 'Il cadre les écrans et le premier test. Si tu débutes, il propose une version simple que tu peux transmettre étape par étape à Base44, ChatGPT Work ou Codex.'],
-  ['Pourquoi poser toutes ces questions ?', 'Le parcours détaille ton objectif, ton temps et tes limites. Un dernier réglage précise tes compétences et les personnes que tu peux réellement joindre.'],
-  ['Pourquoi recommander seulement trois idées ?', 'Le catalogue en propose douze. Les trois meilleures pour ton profil te donnent un choix concret que tu peux comparer et tester.'],
-  ['À quoi sert Mon espace ?', 'Tu peux reprendre ton parcours sur cet appareil ou te connecter avec Google pour enregistrer ton dossier dans ton compte.'],
+  ['Combien de temps pour créer une page ?', 'Renseigne le nom du projet, ton public et ta proposition. Après la connexion Google, le studio crée un premier aperçu.'],
+  ['Quand faut-il payer ?', 'L’aperçu est gratuit. Le téléchargement HTML, les prompts et les cinq idées de contenu se débloquent après confirmation du paiement Stripe.'],
+  ['À quoi sert Mon espace ?', 'Tu peux retrouver la page créée dans ton studio en te connectant avec le même compte Google.'],
 ];
 const brandTiles = list => list.map(([slug,name,job]) =>
   `<li>${slug?`<img src="/brands/${slug}.svg" alt="" width="24" height="24">`:'<span class="base-icon" aria-hidden="true">B</span>'}<div><strong>${name}</strong><span>${job}</span></div></li>`).join('');
@@ -27,8 +27,8 @@ export function landing(lang,preview) {
   return `<section class="hero hero-night"><div class="shell hero-grid">
     <div class="hero-copy" lang="${lang}"><p class="eyebrow">TrndySaaS · Atelier micro-SaaS</p><h1>${uiText(lang,0)} <span class="accent">${uiText(lang,1)}</span></h1>
     <div class="type-line" lang="fr"><span class="sr-only">Exemple d’idée : ${examples[0]}</span><span id="type-demo" aria-hidden="true">${examples[0]}</span></div>
-    <p class="lead">${uiText(lang,2)}</p><div class="actions"><a class="button" href="#parcours">${uiText(lang,3)}</a><a class="button secondary" href="#exemple">${uiText(lang,5)}</a></div>
-    <p class="fineprint">${languageNote[lang]??'Accès gratuit · Progression gardée sur cet appareil.'}</p></div>
+    <p class="lead">${uiText(lang,2)}</p><div class="actions"><a class="button" href="#studio">${uiText(lang,3)}</a><a class="button secondary" href="#exemple">${uiText(lang,5)}</a></div>
+    <p class="fineprint">${languageNote[lang]??'Aperçu gratuit · Export HTML avec une formule.'}</p></div>
     <aside class="phone-stage" aria-label="Notifications Stripe fictives"><div class="device"><div class="device-top"><span>9:41</span><span aria-hidden="true">▰▰▰</span></div><span class="device-camera" aria-hidden="true"></span><div class="device-mock"><p class="device-date">Mardi 12 mai</p><p class="device-clock" aria-hidden="true">09:41</p><span class="pill">Démonstration · Paiements fictifs</span>
     <div class="notifications">${phone.map(([time,amount,email],index)=>`<div class="notification" style="--arrival:${350+index*960}ms"><div class="notification-top"><span class="app-logo"><img src="/brands/stripe.svg" alt="" width="19" height="19"></span><strong>Stripe</strong><time>${time}</time></div><p>Paiement de <strong>${amount}</strong> reçu de ${email}.</p></div>`).join('')}</div></div></div></aside>
   </div></section>
@@ -39,9 +39,9 @@ export function landing(lang,preview) {
     <button class="motion-toggle" type="button" aria-controls="tools-marquee" aria-pressed="false"><span aria-hidden="true">Ⅱ</span> Pause du défilement</button>
   </div></section>
   <div class="trust-band"><ul class="shell trust-list">
-    <li><strong>12 idées éditoriales</strong><span>Chaque piste explique le problème et le client visé.</span></li>
-    <li><strong>Un test sous 48 h</strong><span>Un premier échange pour vérifier si le prix intéresse.</span></li>
-    <li><strong>Un dossier consultable</strong><span>Le prompt, le plan et l’export Markdown sont visibles dans l’exemple.</span></li>
+    <li><strong>Trois champs</strong><span>Le nom, le public et la promesse de ton projet.</span></li>
+    <li><strong>HTML autonome</strong><span>Ouvre le fichier exporté dans ton navigateur.</span></li>
+    <li><strong>Cinq idées de contenu</strong><span>Prépare une démo et trouve tes premiers testeurs.</span></li>
   </ul></div>
   <section class="section shell example-strip"><div><p class="eyebrow">Un exemple de résultat</p><h2>Une idée, puis un test concret.</h2><p class="lead">Consulte le niveau de difficulté, l’accès aux prospects et l’action proposée pour un profil fictif.</p><a class="button secondary" href="#exemple">Ouvrir le dossier d’exemple</a></div>${preview}</section>
   <section class="faq-section section" id="faq" tabindex="-1"><div class="shell faq-wrap"><h2 lang="${lang}">${uiText(lang,7)}</h2>${faqRows(homeFAQ)}</div></section>`;

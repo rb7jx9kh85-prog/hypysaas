@@ -3,7 +3,8 @@ import {complete, difficultyLabel, makeDossier, markdown, priceLabel, rank} from
 import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './journey.mjs';
 import {animateIdeas, landing, uiText} from './landing.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
-import {accountReady, checkoutStatus, client, cloudProgress, googleSignIn, initAccount, paymentsAvailable, saveProgress, session, signOutAccount, testCheckout} from './account.mjs';
+import {mountStudio} from './studio.mjs';
+import {accountReady, client, cloudProgress, googleSignIn, initAccount, saveProgress, session, signOutAccount} from './account.mjs';
 
 const storageKey = 'trendysaas.v1';
 const main = document.querySelector('#main');
@@ -50,7 +51,7 @@ function space(lastIdea) {
   return `<section class="flow narrow"><div class="card space-card"><p class="eyebrow">Mon espace</p>
     <h1>${name && !journey.signedOut ? `Bonjour ${escape(name)}` : 'Reprends ton parcours.'}</h1>
     <p class="lead">${journey.signedOut ? 'Tu peux rouvrir ton espace pour retrouver les données enregistrées sur cet appareil.' : (journey.step&&!journey.done?`Ton parcours est sauvegardé. Tu en étais à la question ${position} sur 19.`:'Tes réponses et ton dernier dossier sont sauvegardés dans ce navigateur.')}</p>
-    <div class="actions">${journey.signedOut ? '<button class="button" id="open-space">Rouvrir mon espace</button>' : `<a class="button" href="#parcours">${journey.done?'Revoir les formules':journey.step?'Reprendre où j’en étais':'Commencer le parcours'}</a>${!journey.done&&journey.step?'<button class="button secondary" id="restart">Revenir au début</button>':''}${lastIdea?'<a class="button secondary" href="#dossier">Ouvrir mon dernier dossier</a>':''}${complete(state.profile)?'<a class="button secondary" href="#idees">Voir mes trois idées</a>':''}`}</div>
+    <div class="actions">${journey.signedOut ? '<button class="button" id="open-space">Rouvrir mon espace</button>' : `<a class="button" href="#studio">Ouvrir mon studio</a>${!journey.done&&journey.step?'<button class="button secondary" id="restart">Revenir au début</button>':''}${lastIdea?'<a class="button secondary" href="#dossier">Ouvrir mon dernier dossier</a>':''}${complete(state.profile)?'<a class="button secondary" href="#idees">Voir mes trois idées</a>':''}`}</div>
     <section class="account-panel" aria-labelledby="account-title">
       <h2 id="account-title">${session?'Compte Google':'Sauvegarde dans ton compte'}</h2>
       ${session?`<p class="account-email">${escape(session.user.email??'Compte connecté')}</p><p class="small" id="cloud-summary">Vérification de ta sauvegarde…</p>
@@ -116,34 +117,12 @@ function bindSpace() {
     render(false);
   };
   void readCloud();
-  const callback=new URL(location.href);
-  const checkoutId=callback.searchParams.get('checkout_session');
-  if(checkoutId) {
-    callback.searchParams.delete('checkout_session');
-    history.replaceState(null,'',callback);
-    void checkoutStatus(checkoutId).then(result=>{
-      status.textContent=result?.paid?'Stripe a confirmé le paiement de test.':result?'Le paiement de test n’a pas été confirmé.':'Impossible de vérifier le paiement de test.';
-    }).catch(()=>{status.textContent='Impossible de vérifier le paiement de test.';});
-  }
 }
 
-function bindPayments() {
-  const checkout=document.querySelector('#stripe-checkout');
-  const status=document.querySelector('#stripe-status');
-  if(!checkout||!status) return;
-  checkout.closest('.stripe-test').hidden=!paymentsAvailable;
-  status.textContent=!accountReady?'':paymentsAvailable?'Aucun montant réel ne sera débité.':'Stripe est en cours de configuration. Le dossier est disponible gratuitement.';
-  checkout.onclick=async()=>{
-    const plan=document.querySelector('input[name="plan"]:checked')?.value;
-    checkout.disabled=true;
-    try { await testCheckout(plan); }
-    catch(error) { status.textContent=error.message; checkout.disabled=false; }
-  };
-}
 function legal(route) {
   const refund = route==='remboursement';
   return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrndySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
-  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrndySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier sont gardés dans ton navigateur. Si tu utilises la sauvegarde dans ton compte Google, une copie est enregistrée dans Supabase et reste associée à ton compte.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
+  ${refund?`<p class="lead">La prévisualisation du site est gratuite. Le fichier HTML et les ressources du studio sont inclus dans les formules payantes.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrndySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier sont gardés dans ton navigateur. Si tu utilises la sauvegarde dans ton compte Google, une copie est enregistrée dans Supabase et reste associée à ton compte. Le studio conserve aussi le brief de ton site et une référence à ta session Stripe pour vérifier ton accès. Les coordonnées de carte sont saisies sur Stripe.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
   <a class="button secondary" href="#accueil">Retour à l’accueil</a></article></section>`;
 }
 
@@ -268,7 +247,7 @@ function render(focus = true) {
   const lastIdea = catalog.find(idea=>idea.id===state.last?.id);
   signOut.hidden = !session && (state.journey.signedOut || !state.journey.nickname?.trim());
   const locale = language.value;
-  const inJourney = route==='parcours'||route==='questionnaire';
+  const inJourney = ['parcours','studio','diagnostic','questionnaire'].includes(route);
   document.querySelector('.site-header').classList.toggle('journey-nav',inJourney);
   const homeLink = document.querySelector('#journey-home');
   homeLink.hidden = !inJourney;
@@ -279,7 +258,9 @@ function render(focus = true) {
   document.querySelector('#nav-cta').textContent = uiText(locale,3);
   document.querySelector('.nav-actions').lang = locale;
   const activeProfile = resultsProfile ?? state.profile;
-  if (route==='parcours') {
+  if (route==='studio'||route==='parcours') {
+    mountStudio(main,accountNotice);
+  } else if (route==='diagnostic') {
     main.innerHTML = renderJourney(state.journey);
     bindJourney(state.journey,{save,render,move,done:()=>{
       state.journey.done = true;
@@ -288,7 +269,6 @@ function render(focus = true) {
       save();
       move('questionnaire');
     }});
-    bindPayments();
   } else if (route==='espace') {
     main.innerHTML = space(lastIdea);
     bindSpace();
@@ -301,7 +281,7 @@ function render(focus = true) {
     document.querySelector('#restart')?.addEventListener('click',()=>{
       state.journey.step = 0;
       save();
-      move('parcours');
+      move('diagnostic');
     });
   } else if (route==='remboursement'||route==='mentions') {
     main.innerHTML = legal(route);
@@ -364,9 +344,8 @@ window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
 void initAccount(message=>{
   if(message) accountNotice=message;
-  if(location.hash==='#espace') render(false);
+  if(['#espace','#studio','#parcours'].includes(location.hash)) render(false);
   else {
     signOut.hidden=!session && (state.journey.signedOut || !state.journey.nickname?.trim());
-    bindPayments();
   }
 });

@@ -7,7 +7,7 @@ export const plans = {
 };
 
 async function stripePrices(key, {query, body, idempotencyKey} = {}) {
-  if(!/^(sk|rk)_test_/.test(key??'')) throw new Error('Clé de sandbox requise.');
+  if(!/^(sk|rk)_(test|live)_/.test(key??'')) throw new Error('Clé Stripe serveur requise.');
   const url = new URL('prices',base);
   if(query) url.search = query.toString();
   const headers = {Authorization:`Bearer ${key}`};
@@ -19,14 +19,14 @@ async function stripePrices(key, {query, body, idempotencyKey} = {}) {
   return response.json();
 }
 
-function checkedPrice(price, plan) {
+function checkedPrice(price, plan, live) {
   const correctInterval = plan.interval
     ? price.recurring?.interval==='month' && price.recurring.interval_count===plan.interval
     : price.type==='one_time' && !price.recurring;
-  if(price.livemode!==false || price.active!==true || price.lookup_key!==plan.lookup ||
+  if(price.livemode!==live || price.active!==true || price.lookup_key!==plan.lookup ||
      price.unit_amount!==plan.amount || price.currency!=='eur' || !correctInterval ||
      !/^price_[a-zA-Z0-9]+$/.test(price.id??'')){
-    throw new Error(`Tarif de test incompatible pour ${plan.lookup}.`);
+    throw new Error(`Tarif Stripe incompatible pour ${plan.lookup}.`);
   }
   return price;
 }
@@ -40,16 +40,17 @@ async function findPrices(key, expected) {
 
 export async function stripePriceForPlan(key, plan) {
   const price = (await findPrices(key,[plan])).get(plan.lookup);
-  if(!price) throw new Error(`Tarif de test absent pour ${plan.lookup}.`);
-  return checkedPrice(price,plan).id;
+  if(!price) throw new Error(`Tarif Stripe absent pour ${plan.lookup}.`);
+  return checkedPrice(price,plan,/^(sk|rk)_live_/.test(key)).id;
 }
 
 export async function syncStripeCatalog(key) {
+  const live = /^(sk|rk)_live_/.test(key);
   const expected = Object.values(plans);
   const existing = await findPrices(key,expected);
   return Promise.all(expected.map(async plan=>{
     const price = existing.get(plan.lookup);
-    if(price) return checkedPrice(price,plan);
+    if(price) return checkedPrice(price,plan,live);
     const body = new URLSearchParams({
       currency:'eur',
       unit_amount:String(plan.amount),
@@ -62,11 +63,11 @@ export async function syncStripeCatalog(key) {
     }
     try {
       const created=await stripePrices(key,{body,idempotencyKey:`catalog-v1-${plan.lookup}`});
-      return checkedPrice(created,plan);
+      return checkedPrice(created,plan,live);
     } catch(error) {
       const raced=(await findPrices(key,[plan])).get(plan.lookup);
       if(!raced) throw error;
-      return checkedPrice(raced,plan);
+      return checkedPrice(raced,plan,live);
     }
   }));
 }

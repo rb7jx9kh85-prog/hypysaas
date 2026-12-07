@@ -1,31 +1,32 @@
 let initialized;
 export let client;
 export let session;
-export let paymentsAvailable = false;
+export let paymentMode = null;
 export let accountReady = false;
 
 export function initAccount(onChange) {
   initialized ??= (async()=>{
     let callback = new URL(location.href);
+    const callbackRoute=localStorage.getItem('trndysaas.studio.draft')?'studio':'espace';
     const oauthError = callback.searchParams.get('error_description');
     if (oauthError) {
       for (const field of ['error','error_code','error_description','code']) callback.searchParams.delete(field);
-      callback.hash='espace';
+      callback.hash=callbackRoute;
       history.replaceState(null,'',callback);
     } else if (callback.searchParams.has('code') && !callback.hash) {
-      callback.hash='espace';
+      callback.hash=callbackRoute;
       history.replaceState(null,'',callback);
     }
     try {
       const response=await fetch('/api/config',{cache:'no-store'});
       if(!response.ok) throw new Error('Configuration indisponible.');
-      const {supabaseUrl,supabaseKey,stripeTestEnabled}=await response.json();
+      const {supabaseUrl,supabaseKey,stripeMode}=await response.json();
       if(!supabaseUrl||!supabaseKey) return;
       const {createClient}=await import('/vendor/supabase.mjs');
       client=createClient(supabaseUrl,supabaseKey,{auth:{flowType:'pkce'}});
       const {data}=await client.auth.getSession();
       session=data.session;
-      paymentsAvailable=Boolean(stripeTestEnabled);
+      paymentMode=stripeMode;
       client.auth.onAuthStateChange((_event,nextSession)=>{
         const changed=session?.user.id!==nextSession?.user.id;
         session=nextSession;
@@ -70,7 +71,7 @@ export async function saveProgress(state) {
 }
 
 export async function testCheckout(plan) {
-  if(!session) throw new Error('Connecte-toi avec Google avant de tester le paiement.');
+  if(!session) throw new Error('Connecte-toi avec Google avant d’ouvrir le paiement.');
   const response=await fetch('/api/checkout',{
     method:'POST',
     headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},
@@ -79,11 +80,4 @@ export async function testCheckout(plan) {
   const data=await response.json();
   if(!response.ok) throw new Error(data.error);
   location.assign(data.url);
-}
-
-export async function checkoutStatus(id) {
-  const response=await fetch(`/api/checkout?session=${encodeURIComponent(id)}`,{
-    headers:{Authorization:`Bearer ${session.access_token}`},
-  });
-  return response.ok ? response.json() : null;
 }

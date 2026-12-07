@@ -15,3 +15,9 @@ Depuis la racine du dépôt, lancez `python3 -m http.server 8000 --directory dis
 - Stripe : `STRIPE_TEST_SECRET_KEY` est une variable serveur optionnelle. Les clés de production sont ignorées. Le build de production crée ou retrouve les trois tarifs par clé de recherche dans le sandbox. Checkout utilise ces tarifs réutilisables pour ouvrir ses sessions de test. Aucun paiement ne déverrouille une fonctionnalité du dossier gratuit.
 
 Photos d’illustration : [Annie Spratt / Unsplash](https://unsplash.com/photos/group-of-people-using-laptop-computer-QckxruozjRg) et [Microsoft Surface / Unsplash](https://unsplash.com/photos/woman-in-gray-knit-sweater-using-surface-computer-o0j89X4b5BM).
+
+## Studio et paiements
+
+Le studio affiche un aperçu après connexion Google. Le serveur fabrique une page HTML autonome à partir du brief et vérifie le paiement Stripe avant de fournir le fichier, les prompts et les cinq idées de contenu. Les sessions ouvertes sont conservées dans Supabase, ce qui permet de récupérer l’accès sans dépendre d’un retour immédiat depuis Stripe.
+
+Le projet reste en mode test avec `STRIPE_TEST_SECRET_KEY`. Pour activer les encaissements, le compte Stripe doit être vérifié, le portail client Stripe doit être configuré, puis Vercel doit recevoir `STRIPE_LIVE_SECRET_KEY` (sensible) et `STRIPE_MODE=live` en Production. Le build refuse le passage en live si Stripe n’autorise pas les encaissements, et le serveur ne reconnaît aucun paiement sandbox en mode live.
