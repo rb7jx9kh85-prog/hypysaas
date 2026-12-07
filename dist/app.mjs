@@ -2,6 +2,7 @@ import {catalog, demo, questions, optionLabel} from './catalog.mjs';
 import {complete, difficultyLabel, makeDossier, markdown, priceLabel, rank} from './engine.mjs';
 import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './journey.mjs';
 import {animateIdeas, landing, uiText} from './landing.mjs';
+import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
 
 const storageKey = 'trendysaas.v1';
 const main = document.querySelector('#main');
@@ -48,12 +49,12 @@ function space(lastIdea) {
     <h1>${name && !journey.signedOut ? `Bonjour ${escape(name)}` : 'Reprends ton parcours.'}</h1>
     <p class="lead">${journey.signedOut ? 'Tu peux rouvrir ton espace pour retrouver les données enregistrées sur cet appareil.' : (journey.step&&!journey.done?`Ton parcours est sauvegardé. Tu en étais à la question ${position} sur 19.`:'Tes réponses et ton dernier dossier sont sauvegardés dans ce navigateur.')}</p>
     <div class="actions">${journey.signedOut ? '<button class="button" id="open-space">Rouvrir mon espace</button>' : `<a class="button" href="#parcours">${journey.done?'Revoir les formules':journey.step?'Reprendre où j’en étais':'Commencer le parcours'}</a>${!journey.done&&journey.step?'<button class="button secondary" id="restart">Revenir au début</button>':''}${lastIdea?'<a class="button secondary" href="#dossier">Ouvrir mon dernier dossier</a>':''}${complete(state.profile)?'<a class="button secondary" href="#idees">Voir mes trois idées</a>':''}`}</div>
-    ${name&&!journey.signedOut?'<button class="button secondary" id="sign-out-local" type="button">Se déconnecter de l’espace local</button>':''}<p class="fineprint">L’accès au site privé reste lié à ta session ChatGPT.</p></div></section>`;
+    ${name&&!journey.signedOut?'<button class="button secondary" id="sign-out-local" type="button">Se déconnecter de l’espace local</button>':''}<p class="fineprint">La progression est propre à ce navigateur.</p></div></section>`;
 }
 function legal(route) {
   const refund = route==='remboursement';
   return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrendySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
-  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrendySaaS est un outil de préparation de projets, hébergé avec ChatGPT Sites.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier restent dans le stockage local de ton navigateur. Tu peux les effacer depuis les paramètres de ton navigateur. L’autorisation d’accès à cette version privée est gérée par ChatGPT.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
+  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrendySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier restent dans le stockage local de ton navigateur. Tu peux les effacer depuis les paramètres de ton navigateur.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
   <a class="button secondary" href="#accueil">Retour à l’accueil</a></article></section>`;
 }
 
@@ -68,7 +69,7 @@ function quiz() {
       ${question.options.map(([value,label,hint])=>`<label class="option"><input type="radio" name="answer" value="${value}" required ${profile[question.key]===value?'checked':''}><span>${label}${hint?`<small>${hint}</small>`:''}</span></label>`).join('')}
       </div>
       ${question.key==='sector'?`<div class="open-sector" id="open-sector" ${profile.sector==='other'?'':'hidden'}><label for="other">Ton secteur (facultatif)</label><input id="other" maxlength="70" value="${escape(profile.other??'')}" placeholder="Par ex. clubs sportifs"></div>`:''}
-    </fieldset><div class="actions quiz-actions"><button type="button" class="button secondary" id="back-step">${step?'Retour':'Accueil'}</button><button class="button" type="submit">${step===4?'Voir mes trois idées':'Continuer'}</button></div></form>
+    </fieldset>${answerCard()}<div class="actions quiz-actions"><button type="button" class="button secondary" id="back-step">${step?'Retour':'Accueil'}</button><button class="button" type="submit">${step===4?'Voir mes trois idées':'Continuer'}</button></div></form>
     <p class="fineprint">Tes réponses restent dans ce navigateur.</p>
   </div></div></section>`;
 }
@@ -102,11 +103,18 @@ function dossier(d, example) {
 function bindQuiz() {
   const form = document.querySelector('#quiz');
   const key = questions[state.step].key;
+  animateQuestionTitle(document.querySelector('#question-title'));
+  const feedback = (control, animate = true) => {
+    if (!control) return;
+    showAnswer(form,optionLabel(key,control.value),'Ce choix aide à affiner le classement de tes trois idées.',animate);
+  };
+  feedback(form.querySelector('[name="answer"]:checked'),false);
   form.addEventListener('change', event => {
     if (event.target.name !== 'answer') return;
     state.profile[key] = event.target.value;
     if (key === 'sector') document.querySelector('#open-sector').hidden = event.target.value !== 'other';
     save();
+    feedback(event.target);
   });
   document.querySelector('#other')?.addEventListener('input', event => {
     state.profile.other = event.target.value;

@@ -1,3 +1,5 @@
+import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
+
 const custom = 'Écrire ma propre réponse';
 const items = [
   ['dream','Ta motivation','Quel est ton rêve ultime ?', ['✦  Faire mes premiers 1 000 €','◈  Vivre avec plus d’autonomie','♥  Rendre mes parents fiers','↗  Quitter mon travail','◎  Réorienter mes études',custom]],
@@ -102,7 +104,7 @@ export function renderJourney(state) {
     <dl class="scenario-metrics"><div><dt>Clients nécessaires</dt><dd>${p.clients}</dd></div><div><dt>Abonnement hypothétique</dt><dd>49 € / mois</dd></div><div><dt>Objectif mensuel</dt><dd>${euros(p.target)}</dd></div></dl><ul class="channel-list">${p.channels.map(([channel,low,high])=>`<li><span>${channel}</span><strong>${euros(low)} à ${euros(high)}</strong></li>`).join('')}</ul>`;
   } else if (part==='espace') {
     heading = makeHeading('Ton espace','Retrouve ton parcours sur cet appareil.', 'Renseigne ton prénom si tu veux personnaliser l’accueil. Ta progression est déjà sauvegardée dans ce navigateur.');
-    body = `<label class="small" for="journey-name">Prénom (facultatif)</label><input id="journey-name" name="nickname" maxlength="35" autocomplete="given-name" value="${escape(state.nickname)}"><div class="offer-note"><strong>Connexion de la version privée</strong><p>L’accès passe par ChatGPT. Google et e-mail avec mot de passe sont prévus pour un futur espace synchronisé.</p><button class="button secondary" type="button" disabled>Continuer avec Google</button><div class="auth-demo"><span class="small">E-mail et mot de passe (connexion prévue)</span></div></div>`;
+    body = `<label class="small" for="journey-name">Prénom (facultatif)</label><input id="journey-name" name="nickname" maxlength="35" autocomplete="given-name" value="${escape(state.nickname)}"><div class="offer-note"><strong>Connexion de la version privée</strong><p>L’espace actuel enregistre ta progression sur cet appareil. Google et e-mail avec mot de passe sont prévus pour un futur espace synchronisé.</p><button class="button secondary" type="button" disabled>Continuer avec Google</button><div class="auth-demo"><span class="small">E-mail et mot de passe (connexion prévue)</span></div></div>`;
   } else if(part==='recap') {
     heading = makeHeading('La suite','Comment tu vas préparer ton lancement.');
     body = '<ol class="recap-list"><li><strong>Choisir une piste.</strong> Compare les idées selon ton profil.</li><li><strong>Préparer la démo.</strong> Utilise le prompt et les scripts vidéo du dossier.</li><li><strong>Vérifier la demande.</strong> Propose un pilote et relève les retours.</li></ol>';
@@ -117,7 +119,7 @@ export function renderJourney(state) {
   } else {
     heading = makeHeading(...textPanels[part]);
   }
-  return `<section class="flow"><div class="${part==='formules'?'shell':'narrow'}"><div class="card quiz-card journey-card">${bar}${heading}<form id="journey-form" aria-labelledby="journey-title">${body}${controls(label,extra)}</form><p class="fineprint">Progression sauvegardée sur cet appareil.</p></div></div></section>`;
+  return `<section class="flow"><div class="${part==='formules'?'shell':'narrow'}"><div class="card quiz-card journey-card">${bar}${heading}<form id="journey-form" aria-labelledby="journey-title">${body}${answerCard()}${controls(label,extra)}</form><p class="fineprint">Progression sauvegardée sur cet appareil.</p></div></div></section>`;
 }
 export function bindJourney(state, {save, render, move, done}) {
   const form = document.querySelector('#journey-form');
@@ -125,6 +127,21 @@ export function bindJourney(state, {save, render, move, done}) {
   const entry = typeof part==='number' ? items[part] : null;
   const key = entry?.[0] ?? part;
   const {answers} = state;
+  if (entry || part==='influence' || part==='clips') animateQuestionTitle(document.querySelector('#journey-title'));
+  const feedbackByQuestion = {
+    experience:'On ajustera la difficulté des idées à ton expérience.',
+    time:'On comparera le temps de construction avec tes disponibilités.',
+    limits:'Tes limites aident à choisir une façon de contacter tes premiers prospects.',
+    buyer:'Cette préférence aide à cibler tes premiers clients.',
+    deadline:'Ton échéance sera reprise dans ton plan de premier contact.',
+  };
+  const updateFeedback = (animate = true) => {
+    const controls = [...form.querySelectorAll('[name="answer"]:checked')];
+    const labels = controls.map(control=>control.closest('label').querySelector('span').textContent.trim());
+    showAnswer(form,labels.length ? (labels.length === 1 ? labels[0] : `${labels.length} réponses sélectionnées`) : '',
+      feedbackByQuestion[key] ?? 'Réponse enregistrée sur cet appareil.',animate);
+  };
+  updateFeedback(false);
   state.question = chapters.slice(0,state.step+1).filter(item=>typeof item==='number').length;
   save();
   const selected = () => new FormData(form).getAll('answer');
@@ -145,7 +162,8 @@ export function bindJourney(state, {save, render, move, done}) {
     if(el.name==='goal'){
       answers.target=capGoal(el.value);
       document.querySelector('#goal-value').textContent=euros(answers.target);
-      document.querySelector('#goal-clients').textContent=`À 49 € par mois, il faudrait ${count(answers.target)} clients.`;
+      const estimate = `À 49 € par mois, il faudrait ${count(answers.target)} clients.`;
+      document.querySelector('#goal-clients').textContent=estimate;
     }
     if(el.name==='custom') answers[key+'Custom']=el.value;
     if(el.name==='future') answers.future=el.value;
@@ -155,6 +173,14 @@ export function bindJourney(state, {save, render, move, done}) {
     save();
   });
   form.addEventListener('change',event=>{
+    if (event.target.name==='goal') {
+      showAnswer(form, `Objectif de ${euros(answers.target)} par mois`, 'Le scénario utilisera ce montant comme hypothèse.');
+      return;
+    }
+    if (event.target.name==='future' && event.target.value.trim()) {
+      showAnswer(form,'Réponse enregistrée','Tu peux revenir sur cette réponse à tout moment.');
+      return;
+    }
     if(event.target.name!=='answer') return;
     const multi = entry?.[4]==='multi';
     if(multi) {
@@ -168,6 +194,7 @@ export function bindJourney(state, {save, render, move, done}) {
     const open=document.querySelector('#journey-custom');
     if(open) open.hidden=!values.includes(String(entry[3].length-1));
     save();
+    updateFeedback();
   });
   document.querySelector('#skip-future')?.addEventListener('click',()=>{
     delete answers.future;
