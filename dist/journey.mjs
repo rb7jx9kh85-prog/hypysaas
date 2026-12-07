@@ -1,4 +1,4 @@
-import {communityView} from './community.mjs';
+import {animateCommunityCount, communityView} from './community.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
 import {acquisitionQuestions, bindPreparation, preparationView, scenarioView, temperamentIcon, welcomeView} from './journey-views.mjs';
 
@@ -155,6 +155,7 @@ export function bindJourney(state, {save, render, move, done}) {
   const key = entry?.[0] ?? part;
   const {answers} = state;
   if (entry) animateQuestionTitle(document.querySelector('#journey-title'));
+  if (part==='reassurance') animateCommunityCount(form.parentElement);
   const finishPreparation = Object.hasOwn(acquisitionQuestions,part) ? bindPreparation(form,part) : null;
   const feedbackByQuestion = {
     experience:'On ajustera la difficulté des idées à ton expérience.',
