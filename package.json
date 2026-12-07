@@ -1,0 +1,15 @@
+{
+  "name": "trndysaas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/supabase.mjs --bundle --platform=browser --format=esm --minify --legal-comments=eof --outfile=dist/vendor/supabase.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

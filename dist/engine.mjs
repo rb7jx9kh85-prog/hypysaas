@@ -72,7 +72,7 @@ export function makeDossier(idea, profile) {
 export function markdown(d) {
   const {idea} = d;
   return [
-    `# ${idea.name} — Dossier de lancement TrendySaaS`,
+    `# ${idea.name} — Dossier de lancement TrndySaaS`,
     'trndysaas.com · Sélection éditoriale et dossier généré par règles.',
     `## Premier pas\n${d.today}`,
     `## Offre\n- Cible : ${idea.target}\n- Problème : ${idea.problem}\n- Proposition : ${idea.summary}\n- Prix à tester : ${priceLabel(idea)} (hypothèse)\n- Validation sous 48 h : ${idea.validation}`,

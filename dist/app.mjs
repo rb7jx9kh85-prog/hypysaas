@@ -3,6 +3,7 @@ import {complete, difficultyLabel, makeDossier, markdown, priceLabel, rank} from
 import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './journey.mjs';
 import {animateIdeas, landing, uiText} from './landing.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
+import {accountReady, checkoutStatus, client, cloudProgress, googleSignIn, initAccount, paymentsAvailable, saveProgress, session, signOutAccount, testCheckout} from './account.mjs';
 
 const storageKey = 'trendysaas.v1';
 const main = document.querySelector('#main');
@@ -10,6 +11,7 @@ const language = document.querySelector('#language');
 const signOut = document.querySelector('#sign-out');
 let state = {profile:{}, step:0, last:null, lang:'fr', journey:{answers:{},step:0}};
 let resultsProfile = null;
+let accountNotice = '';
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.profile && Number.isInteger(saved.step)) {
@@ -43,18 +45,105 @@ function home() {
 }
 function space(lastIdea) {
   const journey = state.journey;
-  const name = journey.nickname?.trim();
+  const name = session ? (session.user.user_metadata?.full_name || journey.nickname?.trim()) : journey.nickname?.trim();
   const position = Math.min(19, journey.question ?? 1);
-  return `<section class="flow narrow"><div class="card space-card"><p class="eyebrow">Ton espace sur cet appareil</p>
+  return `<section class="flow narrow"><div class="card space-card"><p class="eyebrow">Mon espace</p>
     <h1>${name && !journey.signedOut ? `Bonjour ${escape(name)}` : 'Reprends ton parcours.'}</h1>
     <p class="lead">${journey.signedOut ? 'Tu peux rouvrir ton espace pour retrouver les données enregistrées sur cet appareil.' : (journey.step&&!journey.done?`Ton parcours est sauvegardé. Tu en étais à la question ${position} sur 19.`:'Tes réponses et ton dernier dossier sont sauvegardés dans ce navigateur.')}</p>
     <div class="actions">${journey.signedOut ? '<button class="button" id="open-space">Rouvrir mon espace</button>' : `<a class="button" href="#parcours">${journey.done?'Revoir les formules':journey.step?'Reprendre où j’en étais':'Commencer le parcours'}</a>${!journey.done&&journey.step?'<button class="button secondary" id="restart">Revenir au début</button>':''}${lastIdea?'<a class="button secondary" href="#dossier">Ouvrir mon dernier dossier</a>':''}${complete(state.profile)?'<a class="button secondary" href="#idees">Voir mes trois idées</a>':''}`}</div>
-    ${name&&!journey.signedOut?'<button class="button secondary" id="sign-out-local" type="button">Se déconnecter de l’espace local</button>':''}<p class="fineprint">La progression est propre à ce navigateur.</p></div></section>`;
+    <section class="account-panel" aria-labelledby="account-title">
+      <h2 id="account-title">${session?'Compte Google':'Sauvegarde dans ton compte'}</h2>
+      ${session?`<p class="account-email">${escape(session.user.email??'Compte connecté')}</p><p class="small" id="cloud-summary">Vérification de ta sauvegarde…</p>
+        <div class="actions"><button class="button" id="cloud-save" type="button" disabled>Sauvegarder ma progression</button><button class="button secondary" id="cloud-restore" type="button" hidden>Restaurer la sauvegarde</button><button class="button secondary" id="sign-out-account" type="button">Se déconnecter</button></div>`
+      :`<p>Connecte-toi pour sauvegarder tes réponses et ton dernier dossier, puis les retrouver sur un autre appareil.</p>
+        <button class="button" id="google-signin" type="button" ${client?'':'disabled'}>Continuer avec Google</button>`}
+      <p id="account-status" class="small" role="status">${escape(accountNotice || (client?'':accountReady?'Connexion indisponible pour le moment.':'Chargement de la connexion…'))}</p>
+    </section></div></section>`;
+}
+
+function bindSpace() {
+  const status = document.querySelector('#account-status');
+  document.querySelector('#google-signin')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try { await googleSignIn(); }
+    catch { status.textContent='Impossible d’ouvrir Google. Réessaie dans un instant.'; button.disabled=false; }
+  });
+  if(!session) return;
+  document.querySelector('#sign-out-account').onclick=async()=>{
+    try { await signOutAccount(); }
+    catch { status.textContent='La déconnexion a échoué. Réessaie dans un instant.'; }
+  };
+  const saveButton=document.querySelector('#cloud-save');
+  const restoreButton=document.querySelector('#cloud-restore');
+  const summary=document.querySelector('#cloud-summary');
+  let remote;
+  async function readCloud() {
+    restoreButton.hidden=true;
+    saveButton.disabled=true;
+    try {
+      remote=await cloudProgress();
+      summary.textContent=remote?`Dernière sauvegarde le ${new Date(remote.updated_at).toLocaleString('fr-CH')}.`:'Tu n’as pas encore de sauvegarde dans ton compte.';
+      restoreButton.hidden=!remote;
+      saveButton.disabled=false;
+    } catch {
+      summary.textContent='Impossible de consulter la sauvegarde pour le moment.';
+    }
+  }
+  saveButton.onclick=async()=>{
+    saveButton.disabled=true;
+    try {
+      await saveProgress(state);
+      status.textContent='Progression sauvegardée dans ton compte.';
+    } catch {
+      status.textContent='La sauvegarde a échoué. Réessaie dans un instant.';
+    } finally {
+      await readCloud();
+    }
+  };
+  restoreButton.onclick=()=>{
+    const restored=remote?.state;
+    if (!restored?.profile || !Number.isInteger(restored.step) || !restored.journey?.answers || !Number.isInteger(restored.journey.step)) {
+      status.textContent='Cette sauvegarde est incompatible.';
+      return;
+    }
+    state={...state,...restored,lang:state.lang,step:Math.max(0,Math.min(4,restored.step))};
+    state.journey.step=Math.max(0,Math.min(journeyLength-1,state.journey.step));
+    state.journey.signedOut=false;
+    resultsProfile=null;
+    save();
+    accountNotice='Sauvegarde restaurée sur cet appareil.';
+    render(false);
+  };
+  void readCloud();
+  const callback=new URL(location.href);
+  const checkoutId=callback.searchParams.get('checkout_session');
+  if(checkoutId) {
+    callback.searchParams.delete('checkout_session');
+    history.replaceState(null,'',callback);
+    void checkoutStatus(checkoutId).then(result=>{
+      status.textContent=result?.paid?'Stripe a confirmé le paiement de test.':result?'Le paiement de test n’a pas été confirmé.':'Impossible de vérifier le paiement de test.';
+    }).catch(()=>{status.textContent='Impossible de vérifier le paiement de test.';});
+  }
+}
+
+function bindPayments() {
+  const checkout=document.querySelector('#stripe-checkout');
+  const status=document.querySelector('#stripe-status');
+  if(!checkout||!status) return;
+  checkout.closest('.stripe-test').hidden=!paymentsAvailable;
+  status.textContent=!accountReady?'':paymentsAvailable?'Aucun montant réel ne sera débité.':'Stripe est en cours de configuration. Le dossier est disponible gratuitement.';
+  checkout.onclick=async()=>{
+    const plan=document.querySelector('input[name="plan"]:checked')?.value;
+    checkout.disabled=true;
+    try { await testCheckout(plan); }
+    catch(error) { status.textContent=error.message; checkout.disabled=false; }
+  };
 }
 function legal(route) {
   const refund = route==='remboursement';
-  return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrendySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
-  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrendySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier restent dans le stockage local de ton navigateur. Tu peux les effacer depuis les paramètres de ton navigateur.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
+  return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrndySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
+  ${refund?`<p class="lead">La prévisualisation et le dossier de lancement sont gratuits. Aucun paiement n’est accepté ici.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrndySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier sont gardés dans ton navigateur. Si tu utilises la sauvegarde dans ton compte Google, une copie est enregistrée dans Supabase et reste associée à ton compte.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
   <a class="button secondary" href="#accueil">Retour à l’accueil</a></article></section>`;
 }
 
@@ -177,7 +266,7 @@ function bindDossier(d, example) {
 function render(focus = true) {
   const route = location.hash.slice(1);
   const lastIdea = catalog.find(idea=>idea.id===state.last?.id);
-  signOut.hidden = state.journey.signedOut || !state.journey.nickname?.trim();
+  signOut.hidden = !session && (state.journey.signedOut || !state.journey.nickname?.trim());
   const locale = language.value;
   const inJourney = route==='parcours'||route==='questionnaire';
   document.querySelector('.site-header').classList.toggle('journey-nav',inJourney);
@@ -199,8 +288,10 @@ function render(focus = true) {
       save();
       move('questionnaire');
     }});
+    bindPayments();
   } else if (route==='espace') {
     main.innerHTML = space(lastIdea);
+    bindSpace();
     document.querySelector('#sign-out-local')?.addEventListener('click',()=>signOut.click());
     document.querySelector('#open-space')?.addEventListener('click',()=>{
       state.journey.signedOut = false;
@@ -253,7 +344,13 @@ function render(focus = true) {
   if (focus) main.focus({preventScroll:true});
   window.scrollTo(0,0);
 }
-signOut.onclick = () => {
+signOut.onclick = async () => {
+  if(session) {
+    try { await signOutAccount(); }
+    catch { accountNotice='La déconnexion a échoué.'; }
+    move('espace');
+    return;
+  }
   state.journey.signedOut = true;
   save();
   move('espace');
@@ -265,3 +362,11 @@ language.onchange = () => {
 };
 window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
+void initAccount(message=>{
+  if(message) accountNotice=message;
+  if(location.hash==='#espace') render(false);
+  else {
+    signOut.hidden=!session && (state.journey.signedOut || !state.journey.nickname?.trim());
+    bindPayments();
+  }
+});

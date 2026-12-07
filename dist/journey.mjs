@@ -1,3 +1,4 @@
+import {communityView} from './community.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
 import {acquisitionQuestions, bindPreparation, preparationView, scenarioView, temperamentIcon, welcomeView} from './journey-views.mjs';
 
@@ -74,14 +75,14 @@ export function offerHTML(selected='quarter') {
       <span class="plan-equivalent"><strong>${plan.daily}</strong><small>${plan.period}</small></span>
       ${plan.id==='quarter'?'<span class="plan-tag">Formule mise en avant</span>':''}</label>`).join('')}</fieldset>
     <div class="offer-note plan-policy"><strong>Garantie de 48 h envisagée</strong><p>Les conditions devront être publiées avant toute activation. <a class="text-link" href="#remboursement">Consulter les conditions</a></p></div>
-    <p class="fineprint">Tarifs et remises de présentation. Le dossier est accessible gratuitement et aucun paiement n’est demandé.</p>
+    <p class="fineprint">Le dossier reste accessible gratuitement. Les tarifs affichés servent au parcours de paiement de test.</p>
+    <div class="stripe-test" hidden><img src="/brands/stripe.svg" width="34" height="22" alt="Stripe"><button type="button" class="button secondary" id="stripe-checkout">Tester le paiement Stripe</button></div><p id="stripe-status" class="small" role="status"></p>
     <div class="offer-details"><h2>Questions sur les formules</h2><div class="faq-wrap">${faqRows(salesFAQ)}</div></div>
   </div>`;
 }
 const textPanels = {
-  reassurance:['Tu démarres ici','Ton premier test compte plus que ton point de départ.','Commence avec ce que tu as déjà : un métier que tu connais, des contacts ou une communauté où poser une question. Place Libre illustre comment transformer un créneau de salon perdu en hypothèse à tester.'],
   methode:['Ta prochaine étape','Une méthode pour passer à l’action.','Transforme ton objectif en une action cette semaine : trouver un problème, parler à une personne concernée et lui proposer un test.'],
-  bienvenue:['Ton atelier','Bienvenue dans TrendySaaS.','Tu vas comparer trois idées issues du catalogue éditorial. Pour l’idée choisie, tu obtiendras un prompt et un plan sur 30 jours.'],
+  bienvenue:['Ton atelier','Bienvenue dans TrndySaaS.','Tu vas comparer trois idées issues du catalogue éditorial. Pour l’idée choisie, tu obtiendras un prompt et un plan sur 30 jours.'],
   idee:['L’idée','Pars d’un problème que des gens rencontrent.','Repère une tâche répétitive ou frustrante. Demande comment elle est résolue aujourd’hui et ce que vaudrait une solution plus simple.'],
   prompt:['Le prompt','Décris l’application que tu veux construire.','Le dossier précise les écrans, les données et le test de réussite. Tu peux utiliser le prompt dans Base44, ChatGPT Work ou Codex.'],
   objectif:['Ton cap','Prépare une offre que tu peux tester.','Une conversation avec un prospect peut déjà préciser le problème ou le prix avant de passer du temps à construire.'],
@@ -116,6 +117,8 @@ export function renderJourney(state) {
       const details = key==='time' ? 'Choisis le temps que tu peux dégager chaque semaine ce mois-ci.' : key==='buyer' ? 'Pense à qui tu peux joindre et qui décide d’acheter.' : '';
       body = `${details?`<p class="lead">${details}</p>`:''}<div class="options ${mood?'mood-grid':''}">${choice(answers[key],options,mode==='multi',mood)}</div>${options.includes(custom)?`<div class="open-sector" id="journey-custom" ${active?'':'hidden'}><label for="custom-answer">Écris ta réponse</label><input id="custom-answer" name="custom" maxlength="130" value="${escape(answers[key+'Custom'])}"></div>`:''}`;
     }
+  } else if (part==='reassurance') {
+    heading = communityView();
   } else if (preparing) {
     heading = makeHeading('Simulation de revenus','Préparons ton scénario.', 'Tes choix déterminent les canaux affichés dans la projection.');
     body = preparationView(part,choice(answers[part],['Non','Oui']));
@@ -124,7 +127,7 @@ export function renderJourney(state) {
     body = scenarioView(projection(answers.target,answers.influence==='1',answers.clips==='1'),euros);
   } else if (part==='espace') {
     heading = makeHeading('Ton espace','Retrouve ton parcours sur cet appareil.', 'Renseigne ton prénom si tu veux personnaliser l’accueil. Ta progression est déjà sauvegardée dans ce navigateur.');
-    body = `<label class="small" for="journey-name">Prénom (facultatif)</label><input id="journey-name" name="nickname" maxlength="35" autocomplete="given-name" value="${escape(state.nickname)}"><div class="offer-note"><strong>Connexion de la version privée</strong><p>L’espace actuel enregistre ta progression sur cet appareil. Google et e-mail avec mot de passe sont prévus pour un futur espace synchronisé.</p><button class="button secondary" type="button" disabled>Continuer avec Google</button><div class="auth-demo"><span class="small">E-mail et mot de passe (connexion prévue)</span></div></div>`;
+    body = `<label class="small" for="journey-name">Prénom (facultatif)</label><input id="journey-name" name="nickname" maxlength="35" autocomplete="given-name" value="${escape(state.nickname)}"><div class="offer-note"><strong>Connexion de la version privée</strong><p>Connecte-toi pour enregistrer ta progression dans ton compte et la retrouver ailleurs.</p><a class="button secondary" href="#espace">Connexion avec Google</a></div>`;
   } else if(part==='recap') {
     heading = makeHeading('La suite','Comment tu vas préparer ton lancement.');
     body = '<ol class="recap-list"><li><strong>Choisir une piste.</strong> Compare les idées selon ton profil.</li><li><strong>Préparer la démo.</strong> Utilise le prompt et les scripts vidéo du dossier.</li><li><strong>Vérifier la demande.</strong> Propose un pilote et relève les retours.</li></ol>';
@@ -140,7 +143,7 @@ export function renderJourney(state) {
     heading = makeHeading(...textPanels[part]);
     if (welcome) heading = welcomeView(part,heading);
   }
-  const appearance = preparing?'preparation-card':welcome?'welcome-card':mood?'temperament-card':part==='projection'?'potential-card':part==='formules'?'plans-card':'';
+  const appearance = part==='reassurance'?'community-card':preparing?'preparation-card':welcome?'welcome-card':mood?'temperament-card':part==='projection'?'potential-card':part==='formules'?'plans-card':'';
   return `<section class="flow journey-flow"><div class="${appearance?'journey-wide':'narrow'}"><div class="card quiz-card journey-card ${appearance}">${bar}${heading}
     <form id="journey-form" aria-labelledby="journey-title">${body}${answerCard()}${controls(label,extra)}</form>
     <p class="fineprint">Progression sauvegardée sur cet appareil.</p></div></div></section>`;
