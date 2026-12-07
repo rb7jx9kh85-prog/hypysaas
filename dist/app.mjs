@@ -179,6 +179,13 @@ function render(focus = true) {
   const lastIdea = catalog.find(idea=>idea.id===state.last?.id);
   signOut.hidden = state.journey.signedOut || !state.journey.nickname?.trim();
   const locale = language.value;
+  const inJourney = route==='parcours'||route==='questionnaire';
+  document.querySelector('.site-header').classList.toggle('journey-nav',inJourney);
+  const homeLink = document.querySelector('#journey-home');
+  homeLink.hidden = !inJourney;
+  homeLink.textContent = ({
+    fr:'Retour à l’accueil',en:'Back to home',de:'Zur Startseite',es:'Volver al inicio',it:'Torna alla home',pt:'Voltar ao início',nl:'Terug naar home',
+  })[locale];
   document.querySelector('#space-link').textContent = uiText(locale,4);
   document.querySelector('#nav-cta').textContent = uiText(locale,3);
   document.querySelector('.nav-actions').lang = locale;

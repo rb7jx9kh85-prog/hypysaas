@@ -1,4 +1,5 @@
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
+import {acquisitionQuestions, bindPreparation, preparationView, scenarioView, temperamentIcon, welcomeView} from './journey-views.mjs';
 
 const custom = 'Écrire ma propre réponse';
 const items = [
@@ -8,7 +9,7 @@ const items = [
   ['platforms','Ton audience','Sur combien de plateformes publies-tu ?', ['4 et plus','3','2','1','Aucune pour l’instant']],
   ['online','Ton projet','As-tu déjà un SaaS en ligne ?', ['Oui','Pas encore']],
   ['obstacle','Ce qui bloque','Qu’est-ce qui t’empêche d’atteindre ce rêve ?', ['Je manque de méthode','J’ai du mal à me concentrer','J’essaie sans obtenir le résultat voulu','Je commence tout juste',custom]],
-  ['persistence','Ton rythme','Comment réagis-tu quand un projet devient difficile ?', ['◔  J’abandonne facilement','◑  Je décroche souvent','◕  Ça dépend','●  Je cherche une autre approche','✸  Je persévère']],
+  ['persistence','Ton tempérament','Même quand un projet devient difficile, je continue.', ['Pas du tout','Plutôt non','Je ne sais pas','Plutôt oui','Complètement']],
   ['time','Ton temps','Combien d’heures peux-tu y consacrer chaque semaine ?', ['Moins de 5 h','De 5 à 15 h','Plus de 15 h']],
   ['target','Ton objectif à trois mois','Quel revenu mensuel aimerais-tu atteindre ?', 'range'],
   ['situation','Ta situation','Comment gagnes-tu ta vie aujourd’hui ?', ['Je suis salarié','Je suis indépendant','Je suis étudiant','Je suis en transition','J’ai déjà une activité',custom]],
@@ -37,10 +38,20 @@ export function projection(goal, influence, clips) {
   const channels = [['Ton produit',influence&&clips?60:influence||clips?75:100]];
   if (influence) channels.push(['Influenceurs',25]);
   if (clips) channels.push(['Clippers',influence?15:25]);
-  return {target, clients:count(target), low:Math.round(target*.87/50)*50, high:Math.round(target*1.13/50)*50,
-    channels:channels.map(([label,weight])=>[label,Math.round(target*.87*weight/100),Math.round(target*1.13*weight/100)])};
+  const low = Math.round(target*.87/50)*50;
+  const high = Math.round(target*1.13/50)*50;
+  let cumulativeWeight = 0;
+  const breakdown = channels.map(([label,weight])=>{
+    const previousWeight = cumulativeWeight;
+    cumulativeWeight += weight;
+    return [label,
+      Math.round(low*cumulativeWeight/100)-Math.round(low*previousWeight/100),
+      Math.round(high*cumulativeWeight/100)-Math.round(high*previousWeight/100)];
+  });
+  return {target,clients:count(target),low,high,channels:breakdown};
 }
-const choice = (answer,options,multi=false) => options.map((label,i)=>`<label class="option"><input type="${multi?'checkbox':'radio'}" name="answer" value="${i}" ${multi?'': 'required'} ${(multi?answer?.includes?.(String(i)):answer===String(i))?'checked':''}><span>${label}</span></label>`).join('');
+const choice = (answer,options,multi=false,mood=false) => options.map((label,i)=>`<label class="option">
+  <input type="${multi?'checkbox':'radio'}" name="answer" value="${i}" ${multi?'':'required'} ${(multi?answer?.includes?.(String(i)):answer===String(i))?'checked':''}>${mood?temperamentIcon(i):''}<span>${label}</span></label>`).join('');
 const salesFAQ = [
   ['Est-ce que je peux commencer sans savoir coder ?', 'Le dossier détaille un premier flux à prototyper. Tu peux le tester à la main puis transmettre le prompt à Base44, Codex ou ChatGPT Work.'],
   ['Comment les idées sont-elles choisies ?', 'Tes compétences, tes disponibilités et ton accès aux premiers prospects guident le classement. Le dossier explique les raisons de la recommandation.'],
@@ -49,13 +60,23 @@ const salesFAQ = [
   ['Comment arrêter un abonnement ?', 'Les deux formules récurrentes sont présentées à titre de démonstration. Les modalités de résiliation accompagneront l’offre définitive.'],
 ];
 export const faqRows = rows => rows.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
-const plans = [['month','1 mois','25,00 €','par mois','Idées et prompt de construction','0,83 € / jour','50,00 €','−50 %'],['quarter','3 mois','40,00 €','tous les 3 mois','Idées, prompt et 30 vidéos prévues','0,44 € / jour','100,00 €','−60 %'],['life','À vie','150,00 €','en une fois','Idées, prompt, vidéos, plan complet et accompagnement prévus','Sans renouvellement','500,00 €','−70 %']];
+const plans = [
+  {id:'month',title:'1 mois',price:'25,00 €',term:'/ mois',reference:'50,00 €',discount:'−50 %',daily:'0,83 €',period:'/ jour',details:'Idées + prompt pour construire le site'},
+  {id:'quarter',title:'3 mois',price:'40,00 €',term:'/ 3 mois',reference:'100,00 €',discount:'−60 %',daily:'0,44 €',period:'/ jour',details:'Idées + prompt pour construire le site + 30 vidéos marketing prévues'},
+  {id:'life',title:'À vie',price:'150,00 €',term:'une fois',reference:'500,00 €',discount:'−70 %',daily:'À vie',period:'sans renouvellement',details:'Idées + prompt pour construire le site + vidéos illimitées + plan de lancement + accompagnement et suivi prévus'},
+];
 export function offerHTML(selected='quarter') {
-  return `<div class="offer-content"><div class="offer-note"><strong>Garantie 48 h à l’étude</strong><p>Scénario envisagé : remboursement sous conditions si le pilote ne génère aucune vente après 48 h d’application. <a class="text-link" href="#remboursement">Consulter les conditions</a></p></div>
-  <fieldset class="pricing" aria-label="Formules de démonstration">${plans.map(([id,name,price,term,includes,daily,reference,discount])=>`<label class="price-card"><input name="plan" type="radio" value="${id}" ${selected===id?'checked':''}><span class="price-name">${name}</span><span class="price-demo">Référence fictive <s>${reference}</s> · ${discount}</span><strong>${price}</strong><span>${term}</span><span>${includes}</span><span class="small">${daily}</span></label>`).join('')}</fieldset>
-  <p class="fineprint">Exemple de grille et de remises · Paiement indisponible dans cette version privée. Moyens prévus : Whop, carte bancaire et Apple Pay selon disponibilité.</p>
-  <div class="offer-details"><h2>Ce que les formules prévoient</h2><ul><li>Idées et prompt adapté à ton profil</li><li>Plan de lancement sur 30 jours</li><li>Vidéos marketing et analyse du site selon la formule</li><li>Accompagnement et suivi personnalisé dans la formule à vie</li></ul>
-  <h2>Les questions qu’on nous pose</h2><div class="faq-wrap">${faqRows(salesFAQ)}</div></div></div>`;
+  return `<div class="offer-content">
+    <fieldset class="pricing plan-list" aria-label="Formules à venir">${plans.map(plan=>`<label class="price-card plan-row ${plan.id==='quarter'?'plan-highlight':''}">
+      <input name="plan" type="radio" value="${plan.id}" ${selected===plan.id?'checked':''}>
+      <span class="plan-copy"><span class="plan-title"><strong>${plan.title}</strong><span class="plan-discount">${plan.discount}</span></span>
+      <span class="plan-rate"><s>${plan.reference}</s> <b>${plan.price}</b> ${plan.term}</span><span class="plan-details">${plan.details}</span></span>
+      <span class="plan-equivalent"><strong>${plan.daily}</strong><small>${plan.period}</small></span>
+      ${plan.id==='quarter'?'<span class="plan-tag">Formule mise en avant</span>':''}</label>`).join('')}</fieldset>
+    <div class="offer-note plan-policy"><strong>Garantie de 48 h envisagée</strong><p>Les conditions devront être publiées avant toute activation. <a class="text-link" href="#remboursement">Consulter les conditions</a></p></div>
+    <p class="fineprint">Tarifs et remises de présentation. Le dossier est accessible gratuitement et aucun paiement n’est demandé.</p>
+    <div class="offer-details"><h2>Questions sur les formules</h2><div class="faq-wrap">${faqRows(salesFAQ)}</div></div>
+  </div>`;
 }
 const textPanels = {
   reassurance:['Tu démarres ici','Ton premier test compte plus que ton point de départ.','Commence avec ce que tu as déjà : un métier que tu connais, des contacts ou une communauté où poser une question. Place Libre illustre comment transformer un créneau de salon perdu en hypothèse à tester.'],
@@ -77,6 +98,9 @@ export function renderJourney(state) {
   const index = typeof part==='number' ? part : chapters.slice(0,step).filter(x=>typeof x==='number').length-1;
   const bar = `<div class="progress-line"><span>Parcours de création</span><span>Question ${index+1} sur ${items.length}</span></div><progress class="bar" max="${chapters.length}" value="${step+1}" aria-label="Progression du parcours"></progress>`;
   let body = '', heading = '', label = 'Continuer', extra = '';
+  const preparing = Object.hasOwn(acquisitionQuestions,part);
+  const welcome = intro.includes(part);
+  const mood = items[part]?.[0]==='persistence';
   if (typeof part==='number') {
     const [key,top,title,options,mode] = items[part];
     heading = makeHeading(top,title);
@@ -90,18 +114,14 @@ export function renderJourney(state) {
     } else {
       const active = mode==='multi' ? answers[key]?.includes?.(String(options.length-1)) : answers[key]===String(options.length-1);
       const details = key==='time' ? 'Choisis le temps que tu peux dégager chaque semaine ce mois-ci.' : key==='buyer' ? 'Pense à qui tu peux joindre et qui décide d’acheter.' : '';
-      body = `${details?`<p class="lead">${details}</p>`:''}<div class="options">${choice(answers[key],options,mode==='multi')}</div>${options.includes(custom)?`<div class="open-sector" id="journey-custom" ${active?'':'hidden'}><label for="custom-answer">Écris ta réponse</label><input id="custom-answer" name="custom" maxlength="130" value="${escape(answers[key+'Custom'])}"></div>`:''}`;
+      body = `${details?`<p class="lead">${details}</p>`:''}<div class="options ${mood?'mood-grid':''}">${choice(answers[key],options,mode==='multi',mood)}</div>${options.includes(custom)?`<div class="open-sector" id="journey-custom" ${active?'':'hidden'}><label for="custom-answer">Écris ta réponse</label><input id="custom-answer" name="custom" maxlength="130" value="${escape(answers[key+'Custom'])}"></div>`:''}`;
     }
-  } else if (part==='influence'||part==='clips') {
-    const progress = part==='influence'?33:67;
-    const title = part==='influence'?'Veux-tu envisager des partenariats avec des influenceurs ?':'Veux-tu envisager de travailler avec des monteurs de clips ?';
-    heading = makeHeading('Préparation de ton scénario',title,part==='influence'?'Des créateurs rémunérés pourraient présenter ton produit à leur audience.':'Des monteurs peuvent produire des extraits courts à distribuer sur les réseaux.');
-    body = `<div class="scenario-load"><progress class="bar" value="${progress}" max="100" aria-label="Préparation du scénario"></progress><strong>${progress} %</strong><ol><li>Lire tes réponses</li><li>Choisir des canaux</li><li>Calculer les volumes indicatifs</li></ol></div><div class="options">${choice(answers[part],['Non','Oui'])}</div>`;
+  } else if (preparing) {
+    heading = makeHeading('Simulation de revenus','Préparons ton scénario.', 'Tes choix déterminent les canaux affichés dans la projection.');
+    body = preparationView(part,choice(answers[part],['Non','Oui']));
   } else if (part==='projection') {
-    const p = projection(answers.target,answers.influence==='1',answers.clips==='1');
-    heading = makeHeading('Ton potentiel · Simulation','Un scénario pour ton objectif.', 'Une simulation arithmétique, sans données de marché. Les montants et canaux sont des hypothèses de travail.');
-    body = `<div class="target-panel"><strong class="range-total">${euros(p.low)} à ${euros(p.high)}</strong><span>par mois · fourchette illustrative</span></div>
-    <dl class="scenario-metrics"><div><dt>Clients nécessaires</dt><dd>${p.clients}</dd></div><div><dt>Abonnement hypothétique</dt><dd>49 € / mois</dd></div><div><dt>Objectif mensuel</dt><dd>${euros(p.target)}</dd></div></dl><ul class="channel-list">${p.channels.map(([channel,low,high])=>`<li><span>${channel}</span><strong>${euros(low)} à ${euros(high)}</strong></li>`).join('')}</ul>`;
+    heading = makeHeading('Projection illustrative','Ton potentiel');
+    body = scenarioView(projection(answers.target,answers.influence==='1',answers.clips==='1'),euros);
   } else if (part==='espace') {
     heading = makeHeading('Ton espace','Retrouve ton parcours sur cet appareil.', 'Renseigne ton prénom si tu veux personnaliser l’accueil. Ta progression est déjà sauvegardée dans ce navigateur.');
     body = `<label class="small" for="journey-name">Prénom (facultatif)</label><input id="journey-name" name="nickname" maxlength="35" autocomplete="given-name" value="${escape(state.nickname)}"><div class="offer-note"><strong>Connexion de la version privée</strong><p>L’espace actuel enregistre ta progression sur cet appareil. Google et e-mail avec mot de passe sont prévus pour un futur espace synchronisé.</p><button class="button secondary" type="button" disabled>Continuer avec Google</button><div class="auth-demo"><span class="small">E-mail et mot de passe (connexion prévue)</span></div></div>`;
@@ -113,13 +133,17 @@ export function renderJourney(state) {
     heading = makeHeading('Ton engagement','Réserve du temps à ton premier test.', 'Choisis une petite action faisable aujourd’hui, par exemple écrire à un prospect.');
     body = `<button class="commitment" id="hold" type="button" aria-describedby="hold-description"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M8 23v-3a14 14 0 0 1 28 0v10M13 27v-7a9 9 0 0 1 18 0v12M18 33V20a4 4 0 0 1 8 0v8c0 4 2 7 5 9m-9-13v7c0 4-2 7-4 9m-9-10c0 3-1 5-2 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Maintenir pour confirmer</span></button><p id="hold-description" class="small">Tu peux aussi cocher la confirmation directement.</p><label class="option consent"><input id="commit-check" type="checkbox" name="commit" ${answers.commit?'checked':''}><span>Je m’engage à faire une action pour tester mon idée.</span></label>`;
   } else if(part==='formules') {
-    heading = makeHeading('Offres prévues · Démonstration','Choisis la formule qui t’intéresse.', 'Pendant le test privé, tu peux continuer et ouvrir ton dossier gratuitement.');
-    body = `<details class="timer-demo"><summary>Essayer le compte à rebours de démonstration</summary><p>Ce minuteur illustre un écran d’offre. La sélection reste disponible à zéro.</p><button class="button secondary" id="timer-start" type="button">Lancer le minuteur</button> <output id="timer-display" aria-live="off">10:00</output></details>${offerHTML(answers.plan)}`;
+    heading = makeHeading('Offres prévues','Choisis ta formule.', 'Sélectionne la durée qui te convient et continue gratuitement vers ton dossier.');
+    body = offerHTML(answers.plan);
     label = 'Continuer gratuitement';
   } else {
     heading = makeHeading(...textPanels[part]);
+    if (welcome) heading = welcomeView(part,heading);
   }
-  return `<section class="flow"><div class="${part==='formules'?'shell':'narrow'}"><div class="card quiz-card journey-card">${bar}${heading}<form id="journey-form" aria-labelledby="journey-title">${body}${answerCard()}${controls(label,extra)}</form><p class="fineprint">Progression sauvegardée sur cet appareil.</p></div></div></section>`;
+  const appearance = preparing?'preparation-card':welcome?'welcome-card':mood?'temperament-card':part==='projection'?'potential-card':part==='formules'?'plans-card':'';
+  return `<section class="flow journey-flow"><div class="${appearance?'journey-wide':'narrow'}"><div class="card quiz-card journey-card ${appearance}">${bar}${heading}
+    <form id="journey-form" aria-labelledby="journey-title">${body}${answerCard()}${controls(label,extra)}</form>
+    <p class="fineprint">Progression sauvegardée sur cet appareil.</p></div></div></section>`;
 }
 export function bindJourney(state, {save, render, move, done}) {
   const form = document.querySelector('#journey-form');
@@ -127,7 +151,8 @@ export function bindJourney(state, {save, render, move, done}) {
   const entry = typeof part==='number' ? items[part] : null;
   const key = entry?.[0] ?? part;
   const {answers} = state;
-  if (entry || part==='influence' || part==='clips') animateQuestionTitle(document.querySelector('#journey-title'));
+  if (entry) animateQuestionTitle(document.querySelector('#journey-title'));
+  const finishPreparation = Object.hasOwn(acquisitionQuestions,part) ? bindPreparation(form,part) : null;
   const feedbackByQuestion = {
     experience:'On ajustera la difficulté des idées à ton expérience.',
     time:'On comparera le temps de construction avec tes disponibilités.',
@@ -200,16 +225,6 @@ export function bindJourney(state, {save, render, move, done}) {
     delete answers.future;
     next();
   });
-  document.querySelector('#timer-start')?.addEventListener('click',event=>{
-    event.currentTarget.disabled=true;
-    const display=document.querySelector('#timer-display');
-    const finish=Date.now()+600000;
-    const interval=setInterval(()=>{
-      const seconds=Math.max(0,Math.ceil((finish-Date.now())/1000));
-      if(!display.isConnected||seconds===0) clearInterval(interval);
-      display.textContent=[Math.floor(seconds/60),seconds%60].map(x=>String(x).padStart(2,'0')).join(':');
-    },1000);
-  });
   const hold=document.querySelector('#hold');
   if(hold) {
     let timer;
@@ -242,6 +257,12 @@ export function bindJourney(state, {save, render, move, done}) {
     if(part==='engagement'&&!answers.commit) return void(error.textContent='Confirme ton engagement pour continuer.');
     if(key==='target') answers.target=capGoal(form.elements.goal.value);
     if(part==='formules') answers.plan=form.elements.plan.value;
+    if (finishPreparation) {
+      if (!selected().length) return;
+      save();
+      finishPreparation(next);
+      return;
+    }
     next();
   });
 }

@@ -16,14 +16,20 @@ export function animateQuestionTitle(heading) {
   const typed = document.createElement('span');
   typed.setAttribute('aria-hidden','true');
   typed.className = 'question-typed';
-  const letters = Array.from(title);
-  const delay = Math.min(25, 760 / letters.length);
-  letters.forEach((letter,index) => {
-    const character = document.createElement('span');
-    character.textContent = letter;
-    character.style.setProperty('--letter-delay', `${index * delay}ms`);
-    typed.append(character);
-  });
+  const words = title.match(/\S+|\s+/gu) ?? [];
+  const delay = Math.min(70, 640 / Math.ceil(words.length / 2));
+  let revealed = 0;
+  for (const word of words) {
+    if (!word.trim()) {
+      typed.append(word);
+      continue;
+    }
+    const token = document.createElement('span');
+    token.textContent = word;
+    token.style.setProperty('--word-delay', `${revealed * delay}ms`);
+    typed.append(token);
+    revealed += 1;
+  }
   heading.replaceChildren(accessible,typed);
 }
 
