@@ -7,6 +7,10 @@ const options=[
   ['quarter','3 mois','40 €','tous les 3 mois'],
   ['life','À vie','150 €','paiement unique'],
 ];
+function progress(active) {
+  const labels=['Ton projet','Aperçu','Téléchargement'];
+  return `<ol class="studio-steps" aria-label="Progression">${labels.map((label,i)=>`<li ${i===active?'aria-current="step"':''} ${i<active?'data-done':''}><span aria-hidden="true">${i<active?'✓':i+1}</span>${label}</li>`).join('')}</ol>`;
+}
 const themes=[['nuit','Nuit'],['clair','Clair'],['contraste','Contraste']];
 let screen='auto';
 const draft=()=>{
@@ -20,11 +24,11 @@ const keep=value=>{
 };
 
 function ideaForm(brief={}) {
-  return `<div class="studio-grid">
+  return `${progress(0)}<div class="studio-grid">
     <div class="studio-intro"><p class="eyebrow">Studio TrndySaaS</p><h1>Ton idée, prête à prendre forme.</h1>
     <p class="lead">Décris ton projet en trois phrases. Après la connexion, tu auras une première page à prévisualiser.</p>
     <ul class="studio-benefits"><li>Une page web que tu peux exporter en HTML</li><li>Des prompts pour améliorer la page et ajouter Stripe ou Supabase</li><li>Cinq idées de contenu pour trouver tes premiers testeurs</li></ul>
-    <p class="small">Aperçu gratuit. Téléchargement et ressources après paiement.</p></div>
+    <p class="small">Aperçu gratuit, sans carte. Export et ressources après paiement, à partir de 25 €.</p></div>
     <form id="studio-brief" class="card studio-form">
       <h2>Ton projet</h2>
       <label for="studio-name">Nom du projet</label><input id="studio-name" name="name" placeholder="Ex. Place Libre" maxlength="55" required value="${escape(brief.name)}">
@@ -38,8 +42,8 @@ function ideaForm(brief={}) {
 }
 
 function loginView(brief,notice) {
-  return `<div class="studio-login card"><p class="eyebrow">Ton aperçu est la prochaine étape</p><h1>Crée ton compte pour voir ${escape(brief.name)}.</h1>
-    <p class="lead">La connexion lance la création de ta page et garde le projet dans ton compte.</p>
+  return `${progress(1)}<div class="studio-login card"><p class="eyebrow">Étape 2 · Aperçu gratuit</p><h1>Crée ton compte pour voir ${escape(brief.name)}.</h1>
+    <p class="lead">Après la connexion, on crée ton aperçu et on sauvegarde ton projet. Aucun paiement à cette étape.</p>
     <div class="actions"><button class="button" id="studio-google" ${client?'':'disabled'}>Continuer avec Google</button><button class="button secondary" id="studio-back">Modifier le projet</button></div>
     <p id="studio-message" class="small" role="status">${escape(notice || (accountReady&&!client?'La connexion est temporairement indisponible.':''))}</p></div>`;
 }
@@ -51,10 +55,10 @@ function preview(brief) {
 }
 
 function plansView() {
-  return `<form id="studio-plans" class="card studio-pay"><h2>Débloque le site et les ressources</h2><p>Télécharge le HTML et accède aux prompts et aux cinq idées de contenu.</p>
-    <fieldset class="studio-prices"><legend class="sr-only">Choisir une formule</legend>${options.map(([id,label,amount,term])=>`<label><input type="radio" name="plan" value="${id}" ${id==='quarter'?'checked':''}><span><strong>${label}</strong><small>${term}</small></span><b>${amount}</b></label>`).join('')}</fieldset>
+  return `<form id="studio-plans" class="card studio-pay"><h2>Débloque le site et les ressources</h2><p>Choisis une formule pour télécharger le HTML, copier les prompts et obtenir tes cinq idées de contenu.</p>
+    <fieldset class="studio-prices"><legend class="sr-only">Choisir une formule</legend>${options.map(([id,label,amount,term])=>`<label><input type="radio" name="plan" value="${id}" required><span><strong>${label}</strong><small>${term}</small></span><b>${amount}</b></label>`).join('')}</fieldset>
     <button type="submit" class="button" ${paymentMode?'':'disabled'}>${paymentMode==='test'?'Tester le paiement Stripe':'Continuer vers Stripe'}</button>
-    <p class="small" role="status">${paymentMode==='test'?'Mode test Stripe. Aucun montant réel ne sera débité.':paymentMode?'Paiement sécurisé sur Stripe.':'Les paiements sont en cours de configuration.'}</p></form>`;
+    <p class="small" role="status">${paymentMode==='test'?'Mode test Stripe. Aucun montant réel ne sera débité.':paymentMode?'Les formules 1 mois et 3 mois se renouvellent automatiquement. La formule À vie est un paiement unique.':'Les paiements sont en cours de configuration.'}</p></form>`;
 }
 
 function unlockedView(bundle, subscription) {
@@ -124,8 +128,10 @@ export function mountStudio(main, notice='') {
         try{
           const claimed=await (await request(`/api/checkout?session=${encodeURIComponent(checkoutId)}`)).json();
           promptNotice=claimed.paid?'Paiement confirmé. Ton site est débloqué.':'Le paiement est en cours de vérification.';
-          callback.searchParams.delete('checkout_session');
-          history.replaceState(null,'',callback);
+          if(claimed.paid){
+            callback.searchParams.delete('checkout_session');
+            history.replaceState(null,'',callback);
+          }
         } catch {promptNotice='La confirmation Stripe est indisponible. Réessaie en revenant dans ton studio.';}
       }
       const result=await request('/api/studio',pending?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)}:{});
@@ -133,14 +139,17 @@ export function mountStudio(main, notice='') {
       if(!view.isConnected) return;
       if(pending) keep(null);
       if(!project){showForm();return;}
-      view.innerHTML=`<div class="studio-result-head"><div><p class="eyebrow">Ton espace de création</p><h1>${escape(project.name)}</h1></div><div class="actions"><button id="studio-edit" type="button" class="button secondary">Modifier</button><button id="studio-signout" type="button" class="button secondary">Se déconnecter</button></div></div>
+      view.innerHTML=`${progress(unlocked?2:1)}<div class="studio-result-head"><div><p class="eyebrow">Ton espace de création</p><h1 tabindex="-1" id="studio-project-title">${escape(project.name)}</h1></div><div class="actions"><button id="studio-edit" type="button" class="button secondary">Modifier</button><button id="studio-signout" type="button" class="button secondary">Se déconnecter</button></div></div>
       <p class="small" role="status" id="studio-result-status">${escape(promptNotice)}</p>
+      ${checkoutId&&!unlocked?'<button type="button" class="button secondary studio-check-payment" id="studio-check-payment">Revérifier le paiement</button>':''}
       <div class="studio-grid studio-result"><div>${preview(project)}${unlocked?'<iframe title="Aperçu complet du site généré" sandbox class="studio-frame"></iframe>':''}</div>${unlocked?unlockedView(bundle,subscription):plansView()}</div>`;
+      if(pending||checkoutId) view.querySelector('#studio-project-title').focus({preventScroll:true});
       view.querySelector('#studio-edit').onclick=()=>{screen='edit';keep(project);rerender();};
       view.querySelector('#studio-signout').onclick=async()=>{
         try{await signOutAccount();}catch{view.querySelector('#studio-result-status').textContent='Déconnexion indisponible.';}
       };
       if(!unlocked){
+        view.querySelector('#studio-check-payment')?.addEventListener('click',rerender);
         view.querySelector('#studio-plans').onsubmit=async event=>{
           event.preventDefault();
           const form=event.currentTarget;
@@ -165,7 +174,9 @@ export function mountStudio(main, notice='') {
           button.disabled=false;
         }
       });
-      view.querySelector('#studio-download').onclick=async()=>{
+      view.querySelector('#studio-download').onclick=async event=>{
+        const button=event.currentTarget;
+        button.disabled=true;
         const status=view.querySelector('#studio-download-status');
         try {
           const response=await request('/api/studio?download=html');
@@ -175,6 +186,7 @@ export function mountStudio(main, notice='') {
           setTimeout(()=>URL.revokeObjectURL(url),3000);
           status.textContent='Téléchargement lancé.';
         } catch(error){status.textContent=error.message;}
+        finally{button.disabled=false;}
       };
       view.querySelectorAll('[data-copy]').forEach(button=>button.onclick=async()=>{
         const status=view.querySelector('#studio-copy-status');

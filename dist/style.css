@@ -276,3 +276,11 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.options{display:grid;gap:9px}.
 .studio-frame{width:100%;height:400px;margin-top:10px;border:1px solid #465b87;border-radius:14px;background:#10192c}
 .studio-loader{max-width:670px;margin:0 auto;padding:18px;background:#15223e;border:1px solid #43577e;border-radius:14px;color:#dce9ff}
 @media(max-width:780px){.studio-grid{grid-template-columns:1fr}.studio-intro h1{max-width:unset}.studio-intro{padding-top:0}.studio-result-head h1{font-size:clamp(2.3rem,8vw,4rem)}}
+
+.studio-steps{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0;margin:0 0 clamp(1.15rem,3vw,2rem);color:#485670;font-size:.87rem}
+.studio-steps li{display:flex;align-items:center;gap:.5rem;font-weight:600}
+.studio-steps li span{display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:#e7ebf5;color:#283653;font-size:.78rem}
+.studio-steps li[aria-current="step"]{color:#233fa9;font-weight:800}
+.studio-steps li[aria-current="step"] span{background:#2949d1;color:#fff}
+.studio-steps li[data-done] span{background:#e2f3e9;color:#145d3f}
+.studio-check-payment{margin-bottom:1rem}
