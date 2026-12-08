@@ -4,6 +4,8 @@ import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './j
 import {animateIdeas, landing, uiText} from './landing.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
 import {mountClip, mountStudio} from './studio.mjs';
+import {filming, initFilming} from './filming.mjs';
+import {clearFunnel} from './funnel.mjs';
 import {accountReady, client, cloudProgress, googleSignIn, initAccount, saveProgress, session, signOutAccount, supportEmail, paymentMode} from './account.mjs';
 
 const storageKey = 'trendysaas.v1';
@@ -345,6 +347,13 @@ language.onchange = () => {
   save();
   render(false);
 };
+initFilming({onRestart:()=>{
+  clearFunnel();
+  window.scrollTo(0,0);
+  if (location.hash.slice(1)==='studio') render(false);
+  else location.hash='studio';
+}});
+if (filming && !location.hash && !onClip()) history.replaceState(null,'',`${location.pathname}${location.search}#studio`);
 window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
 void initAccount(message=>{

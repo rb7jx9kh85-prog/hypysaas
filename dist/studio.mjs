@@ -1,5 +1,8 @@
 import {buildAnimation,clearLaunchDraft,mountLaunch,scriptBatch} from './launch-wizard.mjs';
-import {eur,scenario,studioIntake} from './launch-choices.mjs';
+import {eur,scenario} from './launch-choices.mjs';
+import {catalog} from './catalog.mjs';
+import {clearFunnel,mountFunnel,readFunnel} from './funnel.mjs';
+import {filming} from './filming.mjs';
 import {accountReady,client,googleSignIn,paymentMode,session,signOutAccount,supportEmail,testCheckout} from './account.mjs';
 
 export const studioDraftKey='trndysaas.studio.draft';
@@ -26,48 +29,34 @@ const keep=value=>{
   } catch {}
 };
 
-function intakeDraft() {
-  try { return JSON.parse(localStorage.getItem(intakeKey)); } catch { return null; }
-}
-
 function clearIntake() {
+  clearFunnel();
   try { localStorage.removeItem(intakeKey); } catch {}
 }
 
-function intakeForm(view,onCreate) {
-  const answers=intakeDraft()??{};
-  let step=answers.sector?1:0;
-  const render=(focus=false)=>{
-    const {key,title,options}=studioIntake[step];
-    view.innerHTML=`${progress(0)}<div class="studio-grid studio-start">
-      <div class="studio-intro"><p class="eyebrow">Studio TrndySaaS</p><h1>Ton premier site, prêt à tester.</h1>
-      <p class="lead">Réponds à deux questions. Le studio choisit une idée de micro-SaaS, trouve son nom et prépare la page et le plan de lancement.</p>
-      <p class="small">Aperçu gratuit. Export HTML, plan et prompts après paiement.</p>
-      <a class="studio-text-link" href="/clip">Simuler mon objectif</a></div>
-      <form id="studio-intake" class="card studio-form">
-      <div class="studio-intake-step"><span>Question ${step+1} sur ${studioIntake.length}</span><progress class="bar" aria-label="Progression du brief" value="${step+1}" max="${studioIntake.length}"></progress></div>
-      <h2 tabindex="-1">${title}</h2>
-      <fieldset class="launch-options"><legend class="sr-only">${title}</legend>${options.map(([id,label],index)=>`<label>
-      <input type="radio" name="answer" value="${id}" required ${answers[key]===id?'checked':''}>
-      <span class="launch-icon" aria-hidden="true">${['↗','▦','○','◈','✦'][index]}</span><strong>${label}</strong></label>`).join('')}</fieldset>
-      <div class="actions">${step?'<button class="button secondary" type="button" id="intake-back">Retour</button>':''}
-      <button class="button" type="submit">${step?'Créer mon projet ✦':'Continuer'}</button></div>
-      </form></div>`;
-    const form=view.querySelector('form');
-    form.querySelector('#intake-back')?.addEventListener('click',()=>{step--;render(true);});
-    if(focus) form.querySelector('h2').focus();
-    form.onsubmit=event=>{
-      event.preventDefault();
-      const answer=new FormData(form).get('answer');
-      if(!options.some(([id])=>id===answer)) return;
-      answers[key]=answer;
-      try { localStorage.setItem(intakeKey,JSON.stringify(answers)); } catch {}
-      if(step===studioIntake.length-1) onCreate(answers);
-      else {step++;render(true);}
-    };
-  };
-  render();
+function prefillLaunch(goal) {
+  // Le parcours de lancement reprend l'objectif choisi avant l'inscription.
+  if(filming||!Number.isInteger(goal)) return;
+  try { localStorage.setItem('trndysaas.launch.guest',JSON.stringify({name:null,setup:{goal:String(goal)}})); } catch {}
 }
+
+function demoProject(answers) {
+  const sector=['local','creator','solo','student'].includes(answers.sector)?answers.sector:'creator';
+  const item=catalog.find(entry=>entry.sector===sector)??catalog[0];
+  return {name:item.name,audience:item.target,offer:item.summary,theme:'nuit'};
+}
+
+function demoReveal(view,answers) {
+  const name=String(answers.name??'').trim().split(/\s+/)[0];
+  view.innerHTML=buildAnimation(`${name?escape(name)+', t':'T'}on projet prend forme.`,'Le studio élabore ton idée, rédige ta page et prépare tes premières actions.');
+  setTimeout(()=>{
+    if(!view.isConnected) return;
+    const project=demoProject(answers);
+    view.innerHTML=`${progress(1)}<div class="studio-result-head"><div><p class="eyebrow">Ton espace de création · Démo</p><h1 tabindex="-1">${escape(project.name)}</h1></div></div>
+      <div class="studio-demo">${preview(project)}</div>`;
+  },reducedMotion()?300:3200);
+}
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function loginView(brief,notice) {
   return `${progress(1)}<div class="studio-login card"><p class="eyebrow">Étape 2 · Aperçu gratuit</p><h1>${brief.automatic?'Connecte-toi pour créer ton projet.':`Crée ton compte pour voir ${escape(brief.name)}.`}</h1>
@@ -135,6 +124,7 @@ export function mountClip(main) {
     panel.innerHTML='<p class="studio-loader" role="status">Chargement de ton espace…</p>';
     return;
   }
+  if(filming){showStart();return;}
   if(!session){mountLaunch(panel);return;}
   const userId=session.user.id;
   panel.innerHTML='<p class="studio-loader" role="status">Chargement de ton projet…</p>';
@@ -164,14 +154,20 @@ function canRestart(userId) {
   try { return localStorage.getItem(restartKey)===userId; } catch { return false; }
 }
 
+const firstName=()=>String(readFunnel()?.answers?.name??'').trim().split(/\s+/)[0];
+
 export function mountStudio(main, notice='') {
   main.innerHTML='<section class="flow studio-flow"><div class="shell" id="studio-shell"></div></section>';
   const view=main.querySelector('#studio-shell');
   const rerender=()=>mountStudio(main,notice);
-  const showStart=()=>intakeForm(view,answers=>{
-    keep({automatic:true,...answers});
-    rerender();
-  });
+  const showStart=()=>mountFunnel(view,{onCreate:async answers=>{
+    if(filming){demoReveal(view,answers);return;}
+    keep({automatic:true,sector:answers.sector??'auto',priority:answers.priority??'auto'});
+    prefillLaunch(answers.goal);
+    if(session||!client){rerender();return;}
+    try{await googleSignIn();}
+    catch{throw new Error('Impossible d’ouvrir la connexion Google. Réessaie.');}
+  }});
   if(!accountReady&&draft()){
     view.innerHTML='<p class="studio-loader" role="status">Chargement de ton espace…</p>';
     return;
@@ -191,7 +187,7 @@ export function mountStudio(main, notice='') {
 
   const pending=draft();
   view.innerHTML=pending?.automatic
-    ?buildAnimation('Ton projet prend forme.','Le studio élabore ton idée, rédige ta page et prépare tes premières actions.')
+    ?buildAnimation(`${firstName()?escape(firstName())+', t':'T'}on projet prend forme.`,'Le studio élabore ton idée, rédige ta page et prépare tes premières actions.')
     :'<p class="studio-loader" role="status">Chargement de ton espace…</p>';
   void (async()=>{
     try {
@@ -221,7 +217,7 @@ export function mountStudio(main, notice='') {
       if(paidReturn&&unlocked&&!bundle){location.replace('/clip');return;}
       if(!project){showStart();return;}
       view.innerHTML=`${progress(unlocked?3:2)}<div class="studio-result-head"><div><p class="eyebrow">Ton espace de création</p><h1 tabindex="-1" id="studio-project-title">${escape(project.name)}</h1></div><div class="actions"><button id="studio-signout" type="button" class="button secondary" aria-describedby="studio-restart-note">Se déconnecter et recommencer</button></div></div>
-      <p class="small studio-restart-note" id="studio-restart-note">Ce bouton efface tes brouillons sur cet appareil et te ramène aux deux questions. Ta formule reste active.</p>
+      <p class="small studio-restart-note" id="studio-restart-note">Ce bouton efface tes brouillons sur cet appareil et te ramène au questionnaire. Ta formule reste active.</p>
       <p class="small" role="status" id="studio-result-status">${escape(promptNotice|| (project.suggestedIdea?(source==='openai'?'Projet généré par OpenAI.':'Projet préparé à partir du catalogue TrndySaaS.'):''))}</p>
       ${checkoutId&&!unlocked?'<button type="button" class="button secondary studio-check-payment" id="studio-check-payment">Revérifier le paiement</button>':''}
       <div class="studio-grid studio-result"><div>${preview(project,copy)}${bundle?'<iframe title="Aperçu complet du site généré" sandbox class="studio-frame"></iframe>':''}</div>${bundle?unlockedView(project,bundle,subscription,plan,source):unlocked?'<section class="card studio-pay"><h2>Prépare ton lancement</h2><p>Renseigne ton objectif et tes options en quelques minutes.</p><a class="button" href="/clip">Ouvrir le questionnaire</a></section>':plansView()}</div>`;

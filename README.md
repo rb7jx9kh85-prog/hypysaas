@@ -33,3 +33,15 @@ Après confirmation Stripe, le compte choisit une idée, répond à six question
 Ajouter `OPENAI_API_KEY` comme variable sensible dans Vercel (Production), puis redéployer. Un appel maximum par compte authentifié est réservé atomiquement dans Supabase. Il génère le projet automatique après les deux questions du brief. Le studio réutilise cette génération pour créer le dossier après paiement. Les anciens projets sans génération automatique conservent leur fonctionnement après paiement. Le modèle fixe est `gpt-5.4-mini-2026-03-17`, sans outil, avec 1 400 tokens de sortie au maximum. Le corps de la requête est borné à 5 000 octets. Avec les tarifs publics standard de 0,75 USD / million de tokens en entrée et 4,50 USD / million en sortie, le coût maximum estimé reste sous 0,02 USD par compte (hors taxes et selon les tarifs du fournisseur), en comptant une marge d'encadrement. Le HTML est généré par le serveur à partir de textes échappés. Une clé absente ou un échec OpenAI donne un site à partir du catalogue local. Aucun second appel n’est facturé après réservation du quota.
 
 Ajouter `STUDIO_SUPPORT_EMAIL` pour afficher le contact de remboursement en mode réel. Les formules supérieures livrent des scripts vidéo, prêts à adapter. Le studio ne produit pas de fichiers vidéo et ne fournit pas de suivi humain. Marques affichées comme choix de préférence. PayPal et Revolut proviennent de Simple Icons, BoursoBank et Pixpay de leurs sites officiels.
+
+## Parcours avant inscription
+
+Le bouton « Créer mon site » ouvre un questionnaire d’une dizaine de questions (prénom, objectif, situation, expérience, public, format, temps, revenu visé, frein, canal), avec un écran de réassurance, une analyse animée et un résultat personnalisé avant la connexion Google. Un clic sur une réponse passe à la question suivante ; les touches 1 à 5 et les flèches fonctionnent aussi. La progression est gardée dans le navigateur. Seuls le public et le format sont envoyés au serveur ; l’objectif de revenu pré-remplit le questionnaire de lancement.
+
+## Tournage de vidéos marketing
+
+- `/?tournage=1` : interface sans en-tête ni pied de page, clics visibles, aucune sauvegarde. Chaque prise repart de zéro.
+- `/?tournage=auto` : le parcours se joue seul avec un profil d’exemple (Léa), curseur animé et saisie lettre par lettre, jusqu’à un aperçu de démonstration. Aucune connexion Google n’est ouverte.
+- `&format=vertical` (9:16, TikTok, Reels, Shorts) ou `&format=carre` (1:1) cadre la page pour l’enregistrement d’écran.
+- `&vitesse=0.5` à `2` ralentit ou accélère le pilote automatique.
+- Raccourcis : `R` recommence la prise, `Espace` met le pilote automatique en pause.

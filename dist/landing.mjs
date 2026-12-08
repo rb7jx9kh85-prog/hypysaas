@@ -1,7 +1,7 @@
 import {faqRows} from './journey.mjs';
 
 const ui = {
-  fr:['Passe de ton idée','à ton premier site.','Décris ton projet en trois champs. Prévisualise ta page, puis exporte le HTML et prépare tes premiers contenus depuis ton studio.','Créer mon site','Mon espace','Voir un exemple de dossier','Les outils pour construire et lancer','Les questions qu’on nous pose souvent'],
+  fr:['Passe de ton idée','à ton premier site.','Réponds à quelques questions en 2 minutes. Le studio choisit ton idée de micro-SaaS, crée ta page et prépare ton plan de lancement.','Créer mon site','Mon espace','Voir un exemple de dossier','Les outils pour construire et lancer','Les questions qu’on nous pose souvent'],
   en:['Find your SaaS idea.','Know what to do tomorrow.','Turn your profile into three product ideas and one first test to take to customers.','Start my business','My workspace','See a sample launch plan','Tools to build and launch','Frequently asked questions'],
   de:['Finde deine SaaS-Idee.','Wisse, was du morgen tun kannst.','Entdecke drei Produktideen für dein Profil und einen ersten Kundentest.','Mein Business starten','Mein Bereich','Beispiel ansehen','Tools zum Bauen und Starten','Häufig gestellte Fragen'],
   es:['Encuentra tu idea SaaS.','Ten claro qué hacer mañana.','Convierte tu perfil en tres ideas de producto y una primera prueba con clientes.','Crear mi negocio','Mi espacio','Ver un ejemplo','Herramientas para crear y lanzar','Preguntas frecuentes'],
@@ -16,7 +16,7 @@ const brands = [['github','GitHub','Code'],['vercel','Vercel','Hébergement'],['
 const homeFAQ = [
   ['Une idée partagée peut-elle encore marcher ?', 'Ta force vient des clients que tu connais et du problème précis que tu choisis de résoudre. Commence par parler à des personnes de ta niche et vérifie comment elles gèrent ce problème aujourd’hui.'],
   ['Je ne sais pas coder. À quoi me sert le prompt ?', 'Il cadre les écrans et le premier test. Si tu débutes, il propose une version simple que tu peux transmettre étape par étape à Base44, ChatGPT Work ou Codex.'],
-  ['Combien de temps pour créer une page ?', 'Renseigne le nom du projet, ton public et ta proposition. Après la connexion Google, le studio crée un premier aperçu.'],
+  ['Combien de temps pour créer une page ?', 'Environ deux minutes : tu réponds à une dizaine de questions, puis le studio crée un premier aperçu dès ta connexion Google.'],
   ['Quand faut-il payer ?', 'L’aperçu est gratuit. Le téléchargement HTML, les prompts et les cinq idées de contenu se débloquent après confirmation du paiement Stripe.'],
   ['À quoi sert Mon espace ?', 'Tu peux retrouver la page créée dans ton studio en te connectant avec le même compte Google.'],
 ];
@@ -39,7 +39,7 @@ export function landing(lang,preview) {
     <button class="motion-toggle" type="button" aria-controls="tools-marquee" aria-pressed="false"><span aria-hidden="true">Ⅱ</span> Pause du défilement</button>
   </div></section>
   <div class="trust-band"><ul class="shell trust-list">
-    <li><strong>Trois champs</strong><span>Le nom, le public et la promesse de ton projet.</span></li>
+    <li><strong>2 minutes de questions</strong><span>Ton profil, ton public et ton objectif suffisent.</span></li>
     <li><strong>HTML autonome</strong><span>Ouvre le fichier exporté dans ton navigateur.</span></li>
     <li><strong>Cinq idées de contenu</strong><span>Prépare une démo et trouve tes premiers testeurs.</span></li>
   </ul></div>
