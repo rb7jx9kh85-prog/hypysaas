@@ -80,6 +80,7 @@ function plansView() {
     <fieldset class="studio-prices"><legend class="sr-only">Choisir une formule</legend>${options.map(([id,label,amount,term,daily,features])=>`<label class="studio-plan">
     <input type="radio" name="plan" value="${id}" required><span><strong>${label}</strong><small>${features}</small></span>
     <span class="studio-plan-cost"><b>${amount}</b><small>${term}</small><small class="studio-daily">${daily}</small></span></label>`).join('')}</fieldset>
+    <p class="small studio-promo">🎟️ Tu as un code promo ? Tu pourras le saisir sur la page de paiement Stripe.</p>
     <p class="small">Les équivalents par jour sont calculés sur 30 ou 90 jours. Stripe facture le montant total selon la durée affichée.</p>
     <button type="submit" class="button" ${paymentMode?'':'disabled'}>${paymentMode==='test'?'Tester le paiement Stripe':'Continuer vers Stripe'}</button>
     <p class="small" role="status">${paymentMode==='test'?'Mode test Stripe. Aucun montant réel ne sera débité.':paymentMode?'Les formules 1 mois et 3 mois se renouvellent automatiquement. La formule À vie est un paiement unique.':'Les paiements sont en cours de configuration.'}</p></form>`;

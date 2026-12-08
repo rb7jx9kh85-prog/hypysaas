@@ -66,6 +66,8 @@ export default {
         'metadata[product]':'trndysaas_studio',
         'line_items[0][quantity]':'1',
         'line_items[0][price]':price,
+        // Affiche le champ « Ajouter un code promo » sur la page Stripe.
+        allow_promotion_codes:'true',
       });
       if(account.user.email) body.set('customer_email',account.user.email);
       const headers={...stripeHeaders(settings),'Idempotency-Key':`studio-${account.user.id}-${requested}-${Math.floor(Date.now()/300000)}-${existing?.id??'new'}`};

@@ -22,6 +22,10 @@ Le studio affiche un aperçu après connexion Google. Le serveur fabrique une pa
 
 Le projet reste en mode test avec `STRIPE_TEST_SECRET_KEY`. Pour activer les encaissements, le compte Stripe doit être vérifié, le portail client Stripe doit être configuré, puis Vercel doit recevoir `STRIPE_LIVE_SECRET_KEY` (sensible) et `STRIPE_MODE=live` en Production. Le build refuse le passage en live si Stripe n’autorise pas les encaissements, et le serveur ne reconnaît aucun paiement sandbox en mode live.
 
+## Codes promo
+
+Checkout affiche le champ « Ajouter un code promo ». Les codes se créent dans le tableau de bord Stripe (Catalogue de produits → Coupons, puis un code promotionnel), séparément en mode test et en mode live. L’accès au studio est vérifié sur le prix avant réduction et sur la remise calculée par Stripe. Un code à 100 % débloque aussi le studio, sans paiement.
+
 ## Vérifications avant livraison
 
 Lancer `npm test`. Sur une instance Stripe en test : créer un projet avec Google, vérifier que l’export est bloqué, revenir de Checkout, recharger le studio, télécharger le fichier HTML et ouvrir le portail pour un abonnement. N’utiliser qu’une carte de test.

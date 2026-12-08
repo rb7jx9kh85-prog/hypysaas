@@ -10,7 +10,7 @@ import {scriptBatch} from '../dist/launch-wizard.mjs';
 const project={name:'Équipe  Café',audience:'Les gérants de café',offer:'Gère les réservations',theme:'clair'};
 const user={id:'studio-user'};
 const setup={idea:'dashboard',goal:3000,deadline:'week',price:'29',provider:'paypal',time:'30',help:'yes'};
-const payment={id:'cs_test_Example',status:'complete',payment_status:'paid',currency:'eur',amount_total:15000,mode:'payment',client_reference_id:user.id,livemode:false,metadata:{plan:'life',product:'trndysaas_studio'},payment_intent:{latest_charge:{paid:true,refunded:false,disputed:false}}};
+const payment={id:'cs_test_Example',status:'complete',payment_status:'paid',currency:'eur',amount_subtotal:15000,amount_total:15000,mode:'payment',client_reference_id:user.id,livemode:false,metadata:{plan:'life',product:'trndysaas_studio'},payment_intent:{latest_charge:{paid:true,refunded:false,disputed:false}}};
 
 test('Le brief génère un HTML autonome et cinq idées personnalisées',()=>{
   const brief=cleanBrief(project);
@@ -30,7 +30,8 @@ test('Le droit d’accès dépend du paiement et de l’état de la formule',()=
   assert.equal(paidStudio(payment),true);
   assert.equal(paidStudio({...payment,payment_status:'unpaid'}),false);
   assert.equal(paidStudio({...payment,amount_total:2500}),false);
-  const monthly={...payment,metadata:{...payment.metadata,plan:'month'},amount_total:2500,mode:'subscription',subscription:{status:'active'}};
+  assert.equal(paidStudio({...payment,amount_subtotal:2500,amount_total:2500}),false);
+  const monthly={...payment,metadata:{...payment.metadata,plan:'month'},amount_subtotal:2500,amount_total:2500,mode:'subscription',subscription:{status:'active'}};
   assert.equal(paidStudio(monthly),true);
   assert.equal(paidStudio({...monthly,subscription:{status:'canceled'}}),false);
   assert.equal(checkoutColumn({stripeMode:'live'}),'live_checkout');
@@ -212,4 +213,17 @@ test('Le studio crée un projet à partir de deux choix et réutilise sa génér
   assert.notEqual(restarted.project.name,generated.name);
   assert.equal(restarted.unlocked,true);
   assert.equal(openaiCalls,1);
+});
+
+test('Un code promo Stripe débloque le studio si la remise correspond au montant payé',()=>{
+  const discounted={...payment,amount_total:12000,total_details:{amount_discount:3000,amount_tax:0}};
+  assert.equal(paidStudio(discounted),true);
+  assert.equal(paidStudio({...discounted,amount_total:9000}),false);
+  assert.equal(paidStudio({...payment,amount_total:12000}),false);
+  const free={...payment,amount_total:0,payment_status:'no_payment_required',payment_intent:null,total_details:{amount_discount:15000,amount_tax:0}};
+  assert.equal(paidStudio(free),true);
+  assert.equal(paidStudio({...free,total_details:{amount_discount:0,amount_tax:0}}),false);
+  const monthly={...payment,metadata:{...payment.metadata,plan:'month'},amount_subtotal:2500,amount_total:1250,
+    total_details:{amount_discount:1250,amount_tax:0},mode:'subscription',subscription:{status:'active'}};
+  assert.equal(paidStudio(monthly),true);
 });

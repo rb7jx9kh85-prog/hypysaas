@@ -17,11 +17,26 @@ export async function verifiedSession(settings, account, id) {
   return checkout;
 }
 
+// Un code promo Stripe réduit amount_total : on vérifie donc le prix avant réduction
+// (amount_subtotal) et que l'écart correspond exactement à la remise accordée par Stripe.
+function expectedAmounts(checkout, plan) {
+  if(checkout.currency!=='eur'||checkout.amount_subtotal!==plan.amount) return false;
+  const discount=checkout.total_details?.amount_discount??0;
+  const tax=checkout.total_details?.amount_tax??0;
+  return Number.isInteger(checkout.amount_total)&&checkout.amount_total>=0&&
+    checkout.amount_total===plan.amount-discount+tax;
+}
+
 export function paidStudio(checkout) {
-  if(checkout?.payment_status!=='paid'||checkout.status!=='complete') return false;
+  if(checkout?.status!=='complete') return false;
   const plan=plans[checkout.metadata.plan];
-  if(checkout.currency!=='eur'||checkout.amount_total!==plan.amount) return false;
-  if(plan.interval) return checkout.mode==='subscription' && checkout.subscription?.status==='active';
+  if(!expectedAmounts(checkout,plan)) return false;
+  // Une réduction de 100 % donne une session gratuite, sans paiement à encaisser.
+  const free=checkout.amount_total===0&&checkout.payment_status==='no_payment_required';
+  if(checkout.payment_status!=='paid'&&!free) return false;
+  if(plan.interval) return checkout.mode==='subscription' && ['active','trialing'].includes(checkout.subscription?.status);
+  if(checkout.mode!=='payment') return false;
+  if(free) return true;
   const charge=checkout.payment_intent?.latest_charge;
-  return checkout.mode==='payment' && charge?.paid===true && !charge.refunded && !charge.disputed;
+  return charge?.paid===true && !charge.refunded && !charge.disputed;
 }
