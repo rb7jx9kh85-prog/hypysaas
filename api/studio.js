@@ -20,7 +20,7 @@ export default {
         if(!brief) return json({error:'Renseigne le nom, le public et la promesse de ton projet.'},400);
         delete brief.setup;
         const previous=cleanBrief(row?.brief);
-        if(previous?.setup&&['name','audience','offer','theme'].every(key=>brief[key]===previous[key])) brief.setup=previous.setup;
+        if(input.restart!==true&&previous?.setup&&['name','audience','offer','theme'].every(key=>brief[key]===previous[key])) brief.setup=previous.setup;
         row=await studioRow(settings,account,{brief});
       }
       let brief=cleanBrief(row?.brief);

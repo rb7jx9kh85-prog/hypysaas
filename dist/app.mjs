@@ -3,7 +3,7 @@ import {complete, difficultyLabel, makeDossier, markdown, priceLabel, rank} from
 import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './journey.mjs';
 import {animateIdeas, landing, uiText} from './landing.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
-import {mountStudio} from './studio.mjs';
+import {mountClip, mountStudio} from './studio.mjs';
 import {accountReady, client, cloudProgress, googleSignIn, initAccount, saveProgress, session, signOutAccount, supportEmail, paymentMode} from './account.mjs';
 
 const storageKey = 'trendysaas.v1';
@@ -244,12 +244,13 @@ function bindDossier(d, example) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
 }
+const onClip = () => /^\/clip\/?$/.test(location.pathname);
 function render(focus = true) {
-  const route = location.hash.slice(1);
+  const route = onClip()?'clip':location.hash.slice(1);
   const lastIdea = catalog.find(idea=>idea.id===state.last?.id);
   signOut.hidden = !session && (state.journey.signedOut || !state.journey.nickname?.trim());
   const locale = language.value;
-  const inJourney = ['parcours','studio','diagnostic','questionnaire'].includes(route);
+  const inJourney = ['parcours','studio','diagnostic','questionnaire','clip'].includes(route);
   document.querySelector('.site-header').classList.toggle('journey-nav',inJourney);
   const homeLink = document.querySelector('#journey-home');
   homeLink.hidden = !inJourney;
@@ -262,6 +263,8 @@ function render(focus = true) {
   const activeProfile = resultsProfile ?? state.profile;
   if (route==='studio'||route==='parcours') {
     mountStudio(main,accountNotice);
+  } else if (route==='clip') {
+    mountClip(main);
   } else if (route==='diagnostic') {
     main.innerHTML = renderJourney(state.journey);
     bindJourney(state.journey,{save,render,move,done:()=>{
@@ -346,7 +349,7 @@ window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
 void initAccount(message=>{
   if(message) accountNotice=message;
-  if(['#espace','#studio','#parcours','#remboursement'].includes(location.hash)) render(false);
+  if(onClip()||['#espace','#studio','#parcours','#remboursement'].includes(location.hash)) render(false);
   else {
     signOut.hidden=!session && (state.journey.signedOut || !state.journey.nickname?.trim());
   }

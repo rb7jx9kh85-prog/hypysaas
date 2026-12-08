@@ -24,7 +24,7 @@ test('Le brief génère un HTML autonome et cinq idées personnalisées',()=>{
   assert.match(bundle.html,/Les gérants de café/);
   assert.equal(bundle.ideas.length,5);
   assert.equal(bundle.plan.length,4);
-  assert.deepEqual(bundle.prompts.map(p=>p.title),['Améliorer la page','Intégrer Stripe','Intégrer l’API OpenAI','Intégrer Supabase']);
+  assert.deepEqual(bundle.prompts.map(p=>p.title),['Construire le MVP','Améliorer la page','Intégrer Stripe','Intégrer l’API OpenAI','Intégrer Supabase']);
 });
 test('Le droit d’accès dépend du paiement et de l’état de la formule',()=>{
   assert.equal(paidStudio(payment),true);
@@ -79,10 +79,27 @@ test('Le studio ne livre pas le contenu avant paiement et fournit un HTML après
   const launched=await (await studio.fetch(launch)).json();
   assert.equal(launched.bundle.ideas.length,5);
   assert.equal(launched.project.setup.price,'29');
+  const [build,,,openai,supabase]=launched.bundle.prompts;
+  assert.match(build.text,/Équipe Café/);
+  assert.match(build.text,/Le tableau de bord/);
+  assert.match(build.text,/liste filtrable/);
+  assert.match(build.text,/29 €.*PayPal/);
+  assert.match(build.text,/cette semaine.*30 minutes/);
+  assert.match(openai.text,/OPENAI_API_KEY/);
+  assert.match(supabase.text,/deux comptes/);
   const file=await studio.fetch(req('?download=html'));
   assert.equal(file.status,200);
   assert.match(file.headers.get('content-disposition'),/equipe-cafe\.html/);
   assert.match(await file.text(),/Équipe Café/);
+  const saveBrief=restart=>new Request('https://www.trndysaas.com/api/studio',{
+    method:'POST',headers:{authorization:'Bearer demo-session','Content-Type':'application/json'},body:JSON.stringify({...project,restart}),
+  });
+  const edited=await (await studio.fetch(saveBrief(false))).json();
+  assert.equal(edited.project.setup.idea,'dashboard');
+  const restarted=await (await studio.fetch(saveBrief(true))).json();
+  assert.equal(restarted.unlocked,true);
+  assert.equal('setup' in restarted.project,false);
+  assert.equal('bundle' in restarted,false);
 });
 
 test('Les six réponses produisent une simulation arithmétique et 30 scripts',()=>{

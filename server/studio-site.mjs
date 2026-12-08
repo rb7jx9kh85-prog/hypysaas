@@ -1,4 +1,4 @@
-import {ideas as variants,sanitizeSetup} from '../dist/launch-choices.mjs';
+import {eur,ideas as variants,questions,sanitizeSetup} from '../dist/launch-choices.mjs';
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const themes = {
   nuit:{label:'Nuit',background:'#10182c',surface:'#1b2a47',text:'#f0f4ff',muted:'#c1cde5',accent:'#a7f1de',button:'#10182c'},
@@ -46,12 +46,30 @@ export function siteBundle(brief,copy) {
 </div></section>
 <section class="wrap section" id="methode"><h2>${section}</h2><div class="grid">${points.map((point,i)=>`<article class="tile"><h3>${['Point de départ','Premier essai','Ce qui change'][i]}</h3><p>${escape(point)}</p></article>`).join('')}</div></section>
 </main><footer class="foot wrap">${safeName}</footer></body></html>`;
-  const context=`Contexte : le site « ${name} » aide ${audience}. Proposition : ${offer}.${format?` Format choisi : ${format.name}.`:''}`;
+  const answers=setup?Object.fromEntries(questions.slice(1).map(({key,choices})=>[key,choices.find(([id])=>id===setup[key])[1]])):{};
+  const core={
+    original:'Crée un écran de saisie centré sur une tâche métier, un résultat actionnable et un historique des exécutions. Prévois une donnée d’exemple et des validations de formulaire.',
+    dashboard:'Crée une liste filtrable avec échéances et statuts, une fiche modifiable et une vue synthétique. Prévois un état vide et des données de démonstration identifiées.',
+    assistant:'Crée un parcours guidé avec une étape par écran, une reprise du brouillon, un résultat copiable et une action de correction. Prévois un exemple de parcours complet.',
+  }[format?.id]??'Propose une fonctionnalité centrale, son état vide et un exemple d’utilisation.';
+  const context=[
+    `Projet « ${name} ».`,
+    `Client cible : ${audience}.`,
+    `Problème et proposition de valeur : ${offer}.`,
+    format?`Idée retenue : ${format.name}. ${format.description}`:'',
+    setup?`Objectif choisi : ${eur(setup.goal)} par mois. Prix à tester : ${answers.price}. Moyen d’encaissement envisagé : ${answers.provider}.`:'',
+    setup?`Échéance : ${answers.deadline.toLowerCase()}. Temps disponible : ${answers.time.toLowerCase()}. ${setup.help==='yes'?'Privilégie une première version prête à tester.':'Décris les points que je peux personnaliser moi-même.'}`:'',
+    `Direction visuelle : ${themes[theme].label.toLowerCase()}.`,
+  ].filter(Boolean).join('\n');
+  const prompt = (title,task,checks)=>({
+    title,text:`Tu m’aides à développer mon micro-SaaS. Pars du HTML joint ou des fichiers existants.\n\n${context}\n\nTa mission\n${task}\n\nVérifications attendues\n${checks}`,
+  });
   const prompts=[
-    {title:'Améliorer la page',text:`${context} Analyse le fichier HTML joint. Réécris le titre, améliore le parcours mobile et ajoute un formulaire d’intérêt avec états de succès et d’erreur. Conserve les couleurs ${themes[theme].label.toLowerCase()} et précise comment vérifier l’accessibilité. Livre le HTML complet.`},
-    {title:'Intégrer Stripe',text:`${context} Transforme la page statique jointe en application avec une fonction serveur Stripe Checkout. Garde les prix côté serveur, utilise le sandbox, valide le webhook côté serveur et n’active l’accès après paiement qu’une fois la transaction vérifiée. Décris les variables d’environnement et les tests, sans inclure de clés.`},
-    {title:'Intégrer l’API OpenAI',text:`${context} Ajoute une route serveur via la Responses API, avec une sortie structurée, un modèle économique, des longueurs maximales, un quota par compte et un bouton explicite. Mets la clé dans OPENAI_API_KEY côté serveur. Fournis un test avec réponse simulée et gère limites et indisponibilités.`},
-    {title:'Intégrer Supabase',text:`${context} Ajoute une connexion Google avec Supabase et un tableau de bord où chacun voit uniquement ses données. Fournis la migration SQL, les règles RLS par propriétaire, les variables d’environnement publiques et le test de séparation entre deux comptes. Garde toute clé privilégiée côté serveur.`},
+    prompt('Construire le MVP',`Construis un MVP utilisable de ${name}. ${core} Décris les écrans, les données à conserver et le parcours de bout en bout. Commence par la fonctionnalité qui tient dans mon échéance.`,'Fais tourner le parcours principal sur mobile. Livre les fichiers modifiés, les étapes de lancement et une courte liste de tests.'),
+    prompt('Améliorer la page',`Réécris le titre, la démonstration et l’appel à l’action pour ${audience}. Montre comment la page tient la promesse « ${offer} » et ajoute un formulaire d’intérêt avec états de succès et d’erreur.`,'Vérifie le contraste, la navigation clavier, le formulaire et la version mobile. Identifie les exemples et les chiffres hypothétiques.'),
+    prompt('Intégrer Stripe',`Ajoute Stripe Checkout côté serveur pour l’offre de ${name}, avec ${answers.price??'le prix retenu'} comme hypothèse à valider. Utilise le mode test et indique les prérequis d’un compte Stripe professionnel. Sépare l’encaissement de l’éventuel compte de versement${answers.provider?` (${answers.provider} est une préférence à vérifier)`:''}.`,'Garde les prix côté serveur. Vérifie les signatures des webhooks et le bon propriétaire de l’achat. Teste le succès, le refus, le paiement en attente et la réception répétée du même événement. Liste les variables sans valeurs secrètes.'),
+    prompt('Intégrer l’API OpenAI',`Propose une tâche IA utile au public de ${name} et cohérente avec cette fonctionnalité : ${core} Ajoute une route serveur avec Responses API, une réponse structurée, un modèle économique, une limite de tokens et un quota par compte.`,'Garde OPENAI_API_KEY côté serveur. Simule un résultat valide, une erreur fournisseur et un quota atteint. Donne une alternative utilisable si l’IA est indisponible.'),
+    prompt('Intégrer Supabase',`Ajoute Google Sign-In et la persistance nécessaire à ${name}. ${core} Fournis une migration SQL avec tables, associations au propriétaire et politiques RLS.`,'Vérifie avec deux comptes que chacun accède uniquement à ses données. Fournis les variables d’environnement et les étapes de test sans inclure de clés privées.'),
   ];
   const ideas=[
     {title:'Montrer le problème en 20 secondes',text:`Pour ${audience}, filme une tâche visée par « ${offer} ». Montre le moment où elle devient pénible, puis pose une question sur leur façon actuelle de la gérer.`},

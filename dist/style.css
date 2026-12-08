@@ -312,3 +312,11 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.options{display:grid;gap:9px}.
 .launch-drawing i:first-child{height:32px;width:100%;background:#456092}.launch-drawing i:nth-child(2){width:68%}.launch-drawing i:nth-child(3){width:45%;background:#81dccc;animation-delay:.22s}
 @keyframes studio-line{from{transform:scaleX(.55);opacity:.55}to{transform:scaleX(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.launch-drawing i,.studio-preview-hero::before{animation:none}}
+
+.clip-shell{max-width:760px}
+.clip-shell h1{font-size:clamp(2.15rem,5vw,4rem);margin:0 0 24px}
+.clip-shell>a{display:inline-block;margin-top:20px}
+.studio-text-link{text-decoration:underline;text-underline-offset:.2em}
+.studio-pay>a.button{margin-top:14px}
+.studio-prompt-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-restart-note{margin:-7px 0 14px}

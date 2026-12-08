@@ -4,21 +4,27 @@ const logos={paypal:'paypal.svg',revolut:'revolut.svg',boursobank:'boursobank.we
 const launchLabels=['Idée','Objectif','Échéance','Prix','Paiements','Temps','Accompagnement','Plan'];
 const safe=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function mountLaunch(panel,project,userId,onLaunch) {
-  const key=`trndysaas.launch.${userId}`;
-  let step=0;
-  let setup={goal:'3000'};
-  try {
-    const previous=JSON.parse(localStorage.getItem(key));
-    if(previous?.name===project.name){
-      step=Number.isInteger(previous.step)?Math.max(0,Math.min(7,previous.step)):0;
-      setup={...setup,...previous.setup};
-      if(step>0&&!ideas.some(idea=>idea.id===setup.idea)) step=0;
-    }
-  } catch {}
+const launchKey=userId=>`trndysaas.launch.${userId??'guest'}`;
+function readDraft(userId) {
+  try { return JSON.parse(localStorage.getItem(launchKey(userId))); }
+  catch { return null; }
+}
+export function clearLaunchDraft(userId) {
+  try { localStorage.removeItem(launchKey(userId)); } catch {}
+}
+
+export function mountLaunch(panel,{project,userId,onLaunch}={}) {
+  const firstStep=project?0:1;
+  const previous=readDraft(userId);
+  const saved=previous?.name===(project?.name??null)?previous:null;
+  const guest=readDraft()?.setup;
+  let setup={goal:'3000',...(!project?{idea:ideas[0].id}:guest),...project?.setup,...saved?.setup};
+  if(!project) setup.idea=ideas[0].id;
+  let step=Number.isInteger(saved?.step)?Math.max(firstStep,Math.min(7,saved.step)):firstStep;
+  if(project&&step>0&&!ideas.some(idea=>idea.id===setup.idea)) step=firstStep;
 
   function save() {
-    try{localStorage.setItem(key,JSON.stringify({name:project.name,step,setup}));}catch{}
+    try{localStorage.setItem(launchKey(userId),JSON.stringify({name:project?.name??null,step,setup}));}catch{}
   }
 
   function advance() {
@@ -42,8 +48,8 @@ export function mountLaunch(panel,project,userId,onLaunch) {
 
   function render(focus=false) {
     const question=questions[step-1];
-    const top=`<p class="eyebrow">${launchLabels[step]} · ${step+1} sur 8</p><progress class="bar" max="8" value="${step+1}" aria-label="Progression du plan de lancement"></progress>`;
-    const back=step?'<button type="button" class="button secondary" id="launch-back">Retour</button>':'';
+    const top=`<p class="eyebrow">${launchLabels[step]} · ${step+1-firstStep} sur ${8-firstStep}</p><progress class="bar" max="${8-firstStep}" value="${step+1-firstStep}" aria-label="Progression du plan de lancement"></progress>`;
+    const back=step>firstStep?'<button type="button" class="button secondary" id="launch-back">Retour</button>':'';
     let body;
     if(step===0){
       body=`<h2 tabindex="-1">Choisis le format de ton SaaS</h2><p>Trois façons de donner vie à ${safe(project.name)} pour ${safe(project.audience)}.</p>
@@ -61,14 +67,14 @@ export function mountLaunch(panel,project,userId,onLaunch) {
         <strong>${title}</strong></label>`).join('')}</fieldset>`;
     } else {
       const clean=sanitizeSetup(setup);
-      if(!clean){step=0;render(true);return;}
+      if(!clean){step=firstStep;save();render(true);return;}
       const estimate=scenario(clean);
       body=`<h2 tabindex="-1">Ton scénario de lancement</h2><p>Ton objectif est de ${eur(estimate.monthly)} par mois. Voici le nombre de clients à viser dans un scénario avec 5 000 € de plus.</p>
         <div class="launch-projection"><span class="sr-only">${eur(estimate.target)} par mois</span><strong id="launch-projection" aria-hidden="true">0 €</strong><small>Chiffre d’affaires mensuel hypothétique</small></div>
         <p>${estimate.clients.toLocaleString('fr-FR')} clients à ${eur(Number(clean.price))} chacun. Ce calcul ne prédit ni tes ventes ni ton bénéfice.</p>`;
     }
     panel.innerHTML=`<form id="studio-launch" class="card studio-pay launch-panel">${top}${body}
-      <div class="actions">${back}<button class="button" type="submit">${step===7?'Lancer mon business':'Continuer'}</button></div>
+      <div class="actions">${back}${step===7&&!onLaunch?'<a class="button" href="/#studio">Ouvrir le studio</a>':`<button class="button" type="submit">${step===7?'Lancer mon business':'Continuer'}</button>`}</div>
       <p class="small launch-message" role="status"></p></form>`;
     const form=panel.querySelector('form');
     panel.querySelector('#launch-back')?.addEventListener('click',()=>{step--;save();render(true);});
@@ -96,10 +102,10 @@ export function mountLaunch(panel,project,userId,onLaunch) {
         return;
       }
       const values=sanitizeSetup(setup);
-      if(!values) return;
+      if(!values||!onLaunch) return;
       panel.innerHTML='<div class="card launch-building" role="status"><div class="launch-drawing" aria-hidden="true"><i></i><i></i><i></i></div><h2>On prépare ton site.</h2><p>Ton brief est enregistré. La page, les prompts et le plan d’action sont en cours de préparation.</p></div>';
       try{await onLaunch(values);}
-      catch(error){render(true);panel.querySelector('[role=status]').textContent=error.message;}
+      catch(error){if(panel.isConnected){render(true);panel.querySelector('[role=status]').textContent=error.message;}}
     };
   }
   render();
