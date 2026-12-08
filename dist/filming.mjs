@@ -4,6 +4,9 @@
 //   &format=vertical | carre     cadre 9:16 (TikTok, Reels, Shorts) ou 1:1
 //   &vitesse=0.5 … 2             ralentit ou accélère le pilote automatique
 // Raccourcis : R recommence la prise, Espace met le pilote en pause.
+// En mode auto, un premier clic lance la prise et active le son.
+import {unlockAudio} from './sound.mjs';
+
 const params = new URLSearchParams(location.search);
 const mode = params.get('tournage');
 export const filming = mode !== null && mode !== '0';
@@ -131,5 +134,23 @@ export function initFilming({onRestart} = {}) {
     if (event.key === 'r' || event.key === 'R') { take++; onRestart?.(); }
     if (event.key === ' ' && autopilot) { paused = !paused; event.preventDefault(); }
   });
-  if (autopilot) document.addEventListener('funnel:step', event => { void play(event.detail); });
+  if (!autopilot) return;
+  // Un clic est nécessaire pour que le navigateur autorise le son : il lance la prise.
+  let started = false;
+  let last = null;
+  document.addEventListener('funnel:step', event => {
+    last = event.detail;
+    if (started) void play(event.detail);
+  });
+  const start = document.createElement('button');
+  start.type = 'button';
+  start.className = 'film-start';
+  start.innerHTML = '<span>🎬 Clique pour lancer la prise</span>';
+  start.onclick = () => {
+    unlockAudio();
+    start.remove();
+    started = true;
+    if (last) void play(last);
+  };
+  document.body.append(start);
 }

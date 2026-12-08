@@ -45,3 +45,5 @@ Le bouton « Créer mon site » ouvre un questionnaire d’une dizaine de questi
 - `&format=vertical` (9:16, TikTok, Reels, Shorts) ou `&format=carre` (1:1) cadre la page pour l’enregistrement d’écran.
 - `&vitesse=0.5` à `2` ralentit ou accélère le pilote automatique.
 - Raccourcis : `R` recommence la prise, `Espace` met le pilote automatique en pause.
+
+Avant le résultat, un écran montre un site qui se construit (grille, navigation, titre tapé lettre par lettre, boutons, cartes, graphique, puis « En ligne »). Chaque clic produit un petit son synthétisé avec Web Audio, sans fichier audio. Les notes montent à chaque question. Un bouton 🔊 coupe le son, et ce choix est gardé dans le navigateur. En mode `tournage=auto`, un premier clic lance la prise et active le son.

@@ -1,5 +1,6 @@
 import {studioIntake} from './launch-choices.mjs';
 import {filming} from './filming.mjs';
+import {isMuted, setMuted, sounds, unlockAudio} from './sound.mjs';
 
 export const funnelKey = 'trndysaas.studio.funnel';
 const examplePrice = 29;
@@ -79,6 +80,7 @@ function progressBar(index) {
   return `<div class="funnel-top">
     <button type="button" class="funnel-back" id="funnel-back" aria-label="Question précédente" ${index ? '' : 'hidden'}>←</button>
     <div class="funnel-progress" role="progressbar" aria-label="Progression du questionnaire" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="--progress:${percent}%"></span></div>
+    <button type="button" class="funnel-sound" id="funnel-sound" aria-label="Couper le son" aria-pressed="${isMuted()}">${isMuted() ? '🔇' : '🔊'}</button>
     <span class="funnel-count">${question >= 0 ? `${question+1}/${questionSteps.length}` : step.type === 'reveal' ? '✓' : ''}</span>
   </div>`;
 }
@@ -129,10 +131,44 @@ function analysisStages(answers) {
   ];
 }
 
+const headlines = {
+  local:'Remplis ton agenda sans effort.',
+  creator:'Tes collaborations enfin organisées.',
+  solo:'Tes clients, sans la paperasse.',
+  student:'Ton association, en un clic.',
+};
+const slug = text => text.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+// Chaque élément apparaît quand la progression atteint sa valeur « data-at ».
 function analysisView(answers) {
-  return `<div class="funnel-analysis">
-    <div class="funnel-ring" style="--value:0"><strong id="funnel-percent">0</strong><span>%</span></div>
-    <ol class="funnel-stages">${analysisStages(answers).map(stage => `<li>${esc(stage)}</li>`).join('')}</ol></div>`;
+  const audience = answers.sector && answers.sector !== 'auto' ? optionLabel('sector', answers.sector).toLowerCase() : 'ton public';
+  const headline = headlines[answers.sector] ?? 'Ton idée, prête à être testée.';
+  const url = `${slug(firstName(answers)) ? `projet-${slug(firstName(answers))}` : 'ton-projet'}.com`;
+  return `<div class="funnel-build" aria-hidden="true">
+    <div class="build-browser">
+      <div class="build-chrome"><i></i><i></i><i></i><span class="build-url"><span id="build-url" data-text="${esc(url)}"></span><b class="build-caret"></b></span><span class="build-live" data-at="99">● En ligne</span></div>
+      <div class="build-page">
+        <div class="build-blueprint"></div>
+        <nav class="build-nav" data-at="14"><span class="build-logo"></span><i></i><i></i><i></i><em></em></nav>
+        <div class="build-hero">
+          <span class="build-tag" data-at="24">Pour ${esc(audience)}</span>
+          <h3 class="build-title"><span id="build-title" data-text="${esc(headline)}"></span><b class="build-caret"></b></h3>
+          <div class="build-lines" data-at="56"><span></span><span></span></div>
+          <div class="build-actions"><span class="build-cta" data-at="64">Essayer gratuitement</span><span class="build-ghost" data-at="68">Voir la démo</span></div>
+        </div>
+        <div class="build-cards">${['⚡','📊','🔒'].map((icon, i) => `<div class="build-card" data-at="${72 + i*5}"><span>${icon}</span><i></i><i></i></div>`).join('')}</div>
+        <div class="build-chart" data-at="88">${[34,52,41,68,59,84,100].map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join('')}</div>
+        <div class="build-shine"></div>
+      </div>
+      <span class="build-chip build-chip-1" data-at="18">&lt;header&gt;</span>
+      <span class="build-chip build-chip-2" data-at="46">✦ Texte rédigé</span>
+      <span class="build-chip build-chip-3" data-at="80">✓ Mobile</span>
+      <span class="build-chip build-chip-4" data-at="92">style.css</span>
+    </div>
+    <div class="build-status"><div class="build-bar"><span id="build-bar"></span></div>
+      <p><span id="build-step"></span><strong id="build-percent">0 %</strong></p></div>
+  </div>
+  <p class="sr-only" role="status">Préparation de ton projet en cours.</p>`;
 }
 
 function curve(goal) {
@@ -171,7 +207,7 @@ function revealView(answers) {
 }
 
 function stepTitle(step, answers) {
-  if (step.type === 'analysis') return capital(`${hello(answers)}on prépare ton projet…`);
+  if (step.type === 'analysis') return capital(`${hello(answers)}on construit ton site…`);
   if (step.type === 'reveal') return capital(`${hello(answers)}ton projet est prêt à être créé.`);
   return step.title(answers);
 }
@@ -192,10 +228,14 @@ export function mountFunnel(view, {onCreate}) {
     persist();
     render(true);
   };
-  const forward = () => go(index + 1);
+  const forward = () => {
+    if (['text','range','insight'].includes(steps[index].type)) sounds.next();
+    go(index + 1);
+  };
   const back = () => {
     let previous = index - 1;
     while (previous > 0 && ['analysis','insight'].includes(steps[previous].type)) previous -= 1;
+    sounds.back();
     go(previous, 'back');
   };
 
@@ -210,7 +250,7 @@ export function mountFunnel(view, {onCreate}) {
     view.innerHTML = `<div class="funnel funnel-type-${step.type}" data-step="${step.id}">
       ${progressBar(index)}
       <div class="funnel-stage funnel-go-${direction}">
-        <p class="eyebrow">${step.eyebrow ?? (step.type === 'reveal' ? 'Ton profil est complet' : 'Analyse en cours')}</p>
+        <p class="eyebrow">${step.eyebrow ?? (step.type === 'reveal' ? 'Ton profil est complet' : 'Construction en cours')}</p>
         <h1 id="funnel-title" tabindex="-1">${esc(stepTitle(step, answers))}</h1>
         ${step.hint ? `<p class="lead funnel-hint">${esc(step.hint)}</p>` : ''}
         ${body}
@@ -226,6 +266,15 @@ export function mountFunnel(view, {onCreate}) {
 
   function bind(step) {
     view.querySelector('#funnel-back')?.addEventListener('click', back);
+    const mute = view.querySelector('#funnel-sound');
+    mute.onclick = () => {
+      setMuted(!isMuted());
+      mute.setAttribute('aria-pressed', String(isMuted()));
+      mute.textContent = isMuted() ? '🔇' : '🔊';
+      if (!isMuted()) sounds.pick(4);
+    };
+    view.querySelector('.funnel').addEventListener('pointerdown', unlockAudio, {once:true});
+    view.querySelector('#funnel-input')?.addEventListener('input', () => sounds.type());
     if (step.type === 'choice') {
       const buttons = [...view.querySelectorAll('.funnel-option')];
       const pick = button => {
@@ -233,6 +282,7 @@ export function mountFunnel(view, {onCreate}) {
         answers[step.id] = button.dataset.value;
         buttons.forEach(other => other.setAttribute('aria-checked', String(other === button)));
         button.classList.add('picked');
+        sounds.pick(questionSteps.indexOf(step));
         persist();
         timer = setTimeout(forward, reduced() ? 60 : 320);
       };
@@ -260,8 +310,10 @@ export function mountFunnel(view, {onCreate}) {
     if (step.type === 'range') {
       const form = view.querySelector('#funnel-form');
       const input = form.elements.goal;
+      let band = Math.floor(Number(input.value) / 1000);
       const update = () => {
         const value = Number(input.value);
+        if (Math.floor(value / 1000) !== band) { band = Math.floor(value / 1000); sounds.tick(band % 8); }
         answers.goal = value;
         input.style.setProperty('--fill', `${(value - step.min) / (step.max - step.min) * 100}%`);
         view.querySelector('#funnel-goal').innerHTML = `${eur(value)}<small> / mois</small>`;
@@ -275,6 +327,7 @@ export function mountFunnel(view, {onCreate}) {
     if (step.type === 'insight') view.querySelector('#funnel-next').onclick = forward;
     if (step.type === 'analysis') runAnalysis();
     if (step.type === 'reveal') {
+      setTimeout(() => sounds.sparkle(), 450);
       view.querySelector('#funnel-edit').onclick = () => go(0, 'back');
       view.querySelector('#funnel-create').onclick = async event => {
         const button = event.currentTarget;
@@ -289,25 +342,46 @@ export function mountFunnel(view, {onCreate}) {
   }
 
   function runAnalysis() {
-    const ring = view.querySelector('.funnel-ring');
-    const percent = view.querySelector('#funnel-percent');
-    const stages = [...view.querySelectorAll('.funnel-stages li')];
-    const duration = reduced() ? 400 : 3800;
+    const root = view.querySelector('.funnel-build');
+    const items = [...root.querySelectorAll('[data-at]')];
+    const stages = [...analysisStages(answers), 'Mise en ligne de ton aperçu'];
+    const url = root.querySelector('#build-url');
+    const title = root.querySelector('#build-title');
+    const typed = (element, from, to, value) => {
+      const text = element.dataset.text;
+      const count = Math.max(0, Math.min(text.length, Math.round((value - from) / (to - from) * text.length)));
+      if (element.textContent.length !== count) {
+        if (count > element.textContent.length && count % 2) sounds.type();
+        element.textContent = text.slice(0, count);
+      }
+      element.parentElement.classList.toggle('typing', value >= from && value < to);
+    };
+    const duration = reduced() ? 600 : 6800;
     let start;
+    let shown = 0;
+    let stage = -1;
     const frame = now => {
-      if (!ring.isConnected) return;
+      if (!root.isConnected) return;
       start ??= now;
       const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - progress) ** 2;
-      const value = Math.round(eased * 100);
-      ring.style.setProperty('--value', value);
-      percent.textContent = value;
-      stages.forEach((stage, i) => {
-        stage.classList.toggle('done', value >= (i + 1) * 25);
-        stage.classList.toggle('active', value < (i + 1) * 25 && value >= i * 25);
-      });
+      const value = Math.round((progress < .5 ? 2 * progress ** 2 : 1 - (-2 * progress + 2) ** 2 / 2) * 100);
+      root.querySelector('#build-bar').style.width = `${value}%`;
+      root.querySelector('#build-percent').textContent = `${value} %`;
+      root.classList.toggle('blueprint-on', value < 60);
+      typed(url, 2, 12, value);
+      typed(title, 30, 54, value);
+      const visible = items.filter(item => Number(item.dataset.at) <= value);
+      visible.forEach(item => item.classList.add('on'));
+      if (visible.length > shown) { sounds.build(visible.length); shown = visible.length; }
+      const current = Math.min(stages.length - 1, Math.floor(value / (100 / stages.length)));
+      if (current !== stage) { stage = current; root.querySelector('#build-step').textContent = stages[current]; }
       if (progress < 1) requestAnimationFrame(frame);
-      else timer = setTimeout(forward, reduced() ? 0 : 450);
+      else {
+        root.classList.add('built');
+        root.querySelector('#build-step').textContent = 'Ton aperçu est prêt';
+        sounds.success();
+        timer = setTimeout(forward, reduced() ? 0 : 1500);
+      }
     };
     requestAnimationFrame(frame);
   }
