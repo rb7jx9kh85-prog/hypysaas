@@ -107,6 +107,7 @@ test('Les six réponses produisent une simulation arithmétique et 30 scripts',(
   assert.equal(sanitizeSetup({...setup,goal:''}),null);
   assert.equal(sanitizeSetup({...setup,price:'10'}),null);
   assert.deepEqual(scenario(sanitizeSetup(setup)),{target:8000,monthly:3000,daily:100,clients:276});
+  assert.deepEqual(scenario({...setup,goal:'50000',price:'9'}),{target:55000,monthly:50000,daily:50000/30,clients:6112});
   assert.equal(scriptBatch(project).length,30);
   assert.notEqual(scriptBatch(project,'démo Salon')[0].script,scriptBatch(project)[0].script);
 });
@@ -148,4 +149,67 @@ test('Une seule génération OpenAI est autorisée et la sortie est échappée d
   assert.equal(cachedResult.source,'openai');
   assert.equal(calls,1);
   assert.match(siteBundle(brief,cachedResult.copy).html,/&lt;script&gt;vite&lt;\/script&gt;/);
+});
+
+
+test('Le studio crée un projet à partir de deux choix et réutilise sa génération après paiement',async t=>{
+  const vars={SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'test-public',STRIPE_MODE:'test',STRIPE_TEST_SECRET_KEY:'sk_test_example',OPENAI_API_KEY:'sk-testing'};
+  const original=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]]));
+  Object.assign(process.env,vars);
+  t.after(()=>{for(const [k,v] of Object.entries(original)) if(v===undefined) delete process.env[k]; else process.env[k]=v;});
+  const generated={
+    name:'Café Bon',audience:'Gérants de cafés',offer:'Suivre les réservations et éviter les tables en doublon.',theme:'nuit',suggestedIdea:'dashboard',
+    page:{headline:'Toutes tes tables en une vue',intro:'Planifie les réservations du soir.',section:'Prépare le service',point1:'Ajoute les réservations',point2:'Repère les créneaux libres',point3:'Vérifie les arrivées'},
+    actions:['Observe un service','Montre la liste des arrivées','Suis un vendredi soir','Corrige les doublons'],
+    contentIdeas:['Explique la double réservation','Montre la vue du soir','Compare deux plans de salle','Filme un essai','Invite des gérants à tester'],
+  };
+  let brief=null,cached=null,reserved=false,paid=false,openaiCalls=0;
+  t.mock.method(globalThis,'fetch',async(input,options)=>{
+    const url=new URL(input);
+    if(url.pathname==='/auth/v1/user') return Response.json(user);
+    if(url.pathname==='/rest/v1/studio_launches'){
+      if(options?.method==='POST') brief=JSON.parse(options.body).brief;
+      return Response.json(brief?[{brief,test_checkout:payment.id}]:[]);
+    }
+    if(url.pathname==='/rest/v1/studio_ai_reservations'){
+      if(reserved) return new Response(null,{status:409});
+      reserved=true;
+      return new Response(null,{status:201});
+    }
+    if(url.pathname==='/rest/v1/studio_ai_outputs'){
+      if(options.method==='POST'){cached=JSON.parse(options.body);return new Response(null,{status:201});}
+      return Response.json(cached?[cached]:[]);
+    }
+    if(url.hostname==='api.stripe.com') return Response.json({...payment,payment_status:paid?'paid':'unpaid'});
+    if(url.hostname==='api.openai.com'){
+      openaiCalls++;
+      const body=JSON.parse(options.body);
+      assert.deepEqual(JSON.parse(body.input),{sector:'commerces locaux',priority:'dashboard'});
+      assert.equal(body.max_output_tokens,maxOutputTokens);
+      return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(generated)}]}]});
+    }
+    assert.fail('Appel non prévu');
+  });
+  const req=(action,body)=>new Request('https://www.trndysaas.com/api/studio?action='+action,{
+    method:'POST',headers:{authorization:'Bearer demo-session','Content-Type':'application/json'},body:JSON.stringify(body),
+  });
+  const payload={sector:'local',priority:'dashboard'};
+  const preview=await (await studio.fetch(req('auto',payload))).json();
+  assert.equal(preview.source,'openai');
+  assert.equal(preview.preview.headline,generated.page.headline);
+  assert.equal(preview.project.suggestedIdea,'dashboard');
+  assert.equal('bundle' in preview,false);
+  await studio.fetch(req('auto',payload));
+  assert.equal(openaiCalls,1);
+  paid=true;
+  const finished=await (await studio.fetch(req('launch',setup))).json();
+  assert.match(finished.bundle.html,/Toutes tes tables en une vue/);
+  assert.match(finished.bundle.plan[0].text,/Observe un service/);
+  assert.equal(finished.bundle.ideas[1].text,'Montre la vue du soir');
+  assert.equal(openaiCalls,1);
+  const restarted=await (await studio.fetch(req('auto',{...payload,restart:true}))).json();
+  assert.equal(restarted.source,'local');
+  assert.notEqual(restarted.project.name,generated.name);
+  assert.equal(restarted.unlocked,true);
+  assert.equal(openaiCalls,1);
 });

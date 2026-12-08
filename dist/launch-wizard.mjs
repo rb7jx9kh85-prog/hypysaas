@@ -13,15 +13,28 @@ export function clearLaunchDraft(userId) {
   try { localStorage.removeItem(launchKey(userId)); } catch {}
 }
 
+export function buildAnimation(title,description) {
+  return `<div class="card launch-building" role="status">
+    <div class="launch-art" aria-hidden="true"><span class="launch-orbit"></span><span class="launch-orbit launch-orbit-alt"></span>
+      <div class="launch-drawing"><div class="launch-window"><b></b><b></b><b></b></div><i></i><i></i><i></i></div>
+      <span class="launch-spark launch-spark-top">✦</span><span class="launch-spark launch-spark-bottom">✧</span>
+    </div>
+    <h2>${title}</h2><p>${description}</p>
+    <div class="launch-loading-line" aria-hidden="true"></div></div>`;
+}
+
 export function mountLaunch(panel,{project,userId,onLaunch}={}) {
-  const firstStep=project?0:1;
+  const firstStep=project&&!project.suggestedIdea?0:1;
   const previous=readDraft(userId);
   const saved=previous?.name===(project?.name??null)?previous:null;
   const guest=readDraft()?.setup;
-  let setup={goal:'3000',...(!project?{idea:ideas[0].id}:guest),...project?.setup,...saved?.setup};
+  let setup={goal:'3000',...guest,idea:project?.suggestedIdea??ideas[0].id,...project?.setup,...saved?.setup};
   if(!project) setup.idea=ideas[0].id;
   let step=Number.isInteger(saved?.step)?Math.max(firstStep,Math.min(7,saved.step)):firstStep;
-  if(project&&step>0&&!ideas.some(idea=>idea.id===setup.idea)) step=firstStep;
+  if(!ideas.some(idea=>idea.id===setup.idea)){
+    setup.idea=project?.suggestedIdea??ideas[0].id;
+    step=firstStep;
+  }
 
   function save() {
     try{localStorage.setItem(launchKey(userId),JSON.stringify({name:project?.name??null,step,setup}));}catch{}
@@ -48,6 +61,9 @@ export function mountLaunch(panel,{project,userId,onLaunch}={}) {
 
   function render(focus=false) {
     const question=questions[step-1];
+    const completed=step===7?sanitizeSetup(setup):null;
+    if(step===7&&!completed){step=firstStep;save();render(true);return;}
+    const estimate=completed?scenario(completed):null;
     const top=`<p class="eyebrow">${launchLabels[step]} · ${step+1-firstStep} sur ${8-firstStep}</p><progress class="bar" max="${8-firstStep}" value="${step+1-firstStep}" aria-label="Progression du plan de lancement"></progress>`;
     const back=step>firstStep?'<button type="button" class="button secondary" id="launch-back">Retour</button>':'';
     let body;
@@ -66,15 +82,12 @@ export function mountLaunch(panel,{project,userId,onLaunch}={}) {
         ${question.key==='provider'?`<img class="launch-brand" src="/brands/${logos[id]}" alt="" width="52" height="28">`:`<span class="launch-icon" aria-hidden="true">${['◌','◐','●','✦'][i]}</span>`}
         <strong>${title}</strong></label>`).join('')}</fieldset>`;
     } else {
-      const clean=sanitizeSetup(setup);
-      if(!clean){step=firstStep;save();render(true);return;}
-      const estimate=scenario(clean);
       body=`<h2 tabindex="-1">Ton scénario de lancement</h2><p>Ton objectif est de ${eur(estimate.monthly)} par mois. Voici le nombre de clients à viser dans un scénario avec 5 000 € de plus.</p>
         <div class="launch-projection"><span class="sr-only">${eur(estimate.target)} par mois</span><strong id="launch-projection" aria-hidden="true">0 €</strong><small>Chiffre d’affaires mensuel hypothétique</small></div>
-        <p>${estimate.clients.toLocaleString('fr-FR')} clients à ${eur(Number(clean.price))} chacun. Ce calcul ne prédit ni tes ventes ni ton bénéfice.</p>`;
+        <p>${estimate.clients.toLocaleString('fr-FR')} clients à ${eur(Number(completed.price))} chacun. Ce calcul ne prédit ni tes ventes ni ton bénéfice.</p>`;
     }
     panel.innerHTML=`<form id="studio-launch" class="card studio-pay launch-panel">${top}${body}
-      <div class="actions">${back}${step===7&&!onLaunch?'<a class="button" href="/#studio">Ouvrir le studio</a>':`<button class="button" type="submit">${step===7?'Lancer mon business':'Continuer'}</button>`}</div>
+      <div class="actions">${back}${step===7&&!onLaunch?'<a class="button" href="/#studio">Créer mon projet automatiquement</a>':`<button class="button" type="submit">${step===7?'Lancer mon business':'Continuer'}</button>`}</div>
       <p class="small launch-message" role="status"></p></form>`;
     const form=panel.querySelector('form');
     panel.querySelector('#launch-back')?.addEventListener('click',()=>{step--;save();render(true);});
@@ -91,7 +104,7 @@ export function mountLaunch(panel,{project,userId,onLaunch}={}) {
       range.addEventListener('input',update);
       update();
     }
-    if(step===7) counter(panel.querySelector('#launch-projection'),scenario(setup).target);
+    if(step===7) counter(panel.querySelector('#launch-projection'),estimate.target);
     form.onsubmit=async event=>{
       event.preventDefault();
       if(step!==7){
@@ -103,7 +116,7 @@ export function mountLaunch(panel,{project,userId,onLaunch}={}) {
       }
       const values=sanitizeSetup(setup);
       if(!values||!onLaunch) return;
-      panel.innerHTML='<div class="card launch-building" role="status"><div class="launch-drawing" aria-hidden="true"><i></i><i></i><i></i></div><h2>On prépare ton site.</h2><p>Ton brief est enregistré. La page, les prompts et le plan d’action sont en cours de préparation.</p></div>';
+      panel.innerHTML=buildAnimation('On assemble ton kit de lancement.','On applique tes réponses au site, au plan et aux prompts.');
       try{await onLaunch(values);}
       catch(error){if(panel.isConnected){render(true);panel.querySelector('[role=status]').textContent=error.message;}}
     };

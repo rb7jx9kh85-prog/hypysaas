@@ -11,6 +11,7 @@ export function cleanBrief(input) {
   const brief = {name:clean(input?.name,55),offer:clean(input?.offer,160),audience:clean(input?.audience,85),theme:input?.theme};
   if (!brief.name || !brief.offer || !brief.audience || !Object.hasOwn(themes,brief.theme)) return null;
   const setup=sanitizeSetup(input.setup);
+  if(variants.some(({id})=>id===input.suggestedIdea)) brief.suggestedIdea=input.suggestedIdea;
   return setup?{...brief,setup}:brief;
 }
 
@@ -19,7 +20,7 @@ export function siteBundle(brief,copy) {
   const {background,surface,text,muted,accent,button}=themes[theme];
   const safeName=escape(name),safeOffer=escape(copy?.intro??offer),safeAudience=escape(audience);
   const setup=brief.setup;
-  const format=variants.find(item=>item.id===setup?.idea);
+  const format=variants.find(item=>item.id===(setup?.idea??brief.suggestedIdea));
   const headline=escape(copy?.headline??name);
   const section=escape(copy?.section??format?.name??'Un premier essai en trois étapes');
   const points=copy?[copy.point1,copy.point2,copy.point3]:[
@@ -87,5 +88,7 @@ export function siteBundle(brief,copy) {
     {title:'Teste le tarif par client',text:`Présente ${setup?.price??'le tarif choisi'} ${setup?'€ ':''}comme une hypothèse de prix. Compare les réponses et relève les objections.${provider?` Vérifie que ton offre ${provider} accepte les encaissements professionnels avant de la connecter.`:''}`},
     {title:'Décide de la prochaine itération',text:'Note les inscriptions réelles, les demandes récurrentes et les paiements confirmés avant de réviser le produit.'},
   ];
+  if(copy?.contentIdeas) ideas.forEach((item,i)=>{item.text=copy.contentIdeas[i];});
+  if(copy?.actions) plan.forEach((item,i)=>{item.text=`${copy.actions[i]} ${item.text}`;});
   return {html,file,prompts,ideas,plan};
 }

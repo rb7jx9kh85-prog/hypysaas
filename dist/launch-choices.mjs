@@ -1,3 +1,11 @@
+export const studioIntake=[
+  {key:'sector',title:'Quel secteur connais-tu le mieux ?',options:[
+    ['local','Commerces locaux'],['creator','Créateurs de contenu'],['solo','Indépendants'],['student','Associations étudiantes'],['auto','Laisse l’outil choisir'],
+  ]},
+  {key:'priority',title:'Que veux-tu privilégier pour la première version ?',options:[
+    ['original','Simplifier une tâche répétitive'],['dashboard','Centraliser des informations dispersées'],['assistant','Guider le client étape par étape'],['auto','Laisse l’outil choisir'],
+  ]},
+];
 export const ideas=[
   {id:'original',name:'L’outil métier',description:'Une seule tâche répétitive à simplifier dès la première version.'},
   {id:'dashboard',name:'Le tableau de bord',description:'Un espace qui rassemble les actions, les échéances et les résultats.'},
@@ -26,6 +34,7 @@ export function sanitizeSetup(input) {
 }
 export const eur=value=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(value);
 export function scenario(setup) {
-  const target=setup.goal+5000;
-  return {target,monthly:setup.goal,daily:setup.goal/30,clients:Math.ceil(target/Number(setup.price))};
+  const monthly=Number(setup.goal);
+  const target=monthly+5000;
+  return {target,monthly,daily:monthly/30,clients:Math.ceil(target/Number(setup.price))};
 }
