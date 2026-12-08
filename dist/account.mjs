@@ -2,6 +2,7 @@ let initialized;
 export let client;
 export let session;
 export let paymentMode = null;
+export let supportEmail = null;
 export let accountReady = false;
 
 export function initAccount(onChange) {
@@ -20,13 +21,14 @@ export function initAccount(onChange) {
     try {
       const response=await fetch('/api/config',{cache:'no-store'});
       if(!response.ok) throw new Error('Configuration indisponible.');
-      const {supabaseUrl,supabaseKey,stripeMode}=await response.json();
+      const {supabaseUrl,supabaseKey,stripeMode,studioSupportEmail}=await response.json();
       if(!supabaseUrl||!supabaseKey) return;
       const {createClient}=await import('/vendor/supabase.mjs');
       client=createClient(supabaseUrl,supabaseKey,{auth:{flowType:'pkce'}});
       const {data}=await client.auth.getSession();
       session=data.session;
       paymentMode=stripeMode;
+      supportEmail=studioSupportEmail;
       client.auth.onAuthStateChange((_event,nextSession)=>{
         const changed=session?.user.id!==nextSession?.user.id;
         session=nextSession;

@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { cleanBrief, siteBundle } from '../server/studio-site.mjs';
 import { paidStudio, verifiedSession, checkoutColumn } from '../server/studio-payment.mjs';
 import studio from '../api/studio.js';
+import {generateCopy,model,maxOutputTokens} from '../server/studio-ai.mjs';
+import {sanitizeSetup,scenario} from '../dist/launch-choices.mjs';
+import {scriptBatch} from '../dist/launch-wizard.mjs';
 
 const project={name:'Équipe  Café',audience:'Les gérants de café',offer:'Gère les réservations',theme:'clair'};
 const user={id:'studio-user'};
+const setup={idea:'dashboard',goal:3000,deadline:'week',price:'29',provider:'paypal',time:'30',help:'yes'};
 const payment={id:'cs_test_Example',status:'complete',payment_status:'paid',currency:'eur',amount_total:15000,mode:'payment',client_reference_id:user.id,livemode:false,metadata:{plan:'life',product:'trndysaas_studio'},payment_intent:{latest_charge:{paid:true,refunded:false,disputed:false}}};
 
 test('Le brief génère un HTML autonome et cinq idées personnalisées',()=>{
@@ -19,7 +23,8 @@ test('Le brief génère un HTML autonome et cinq idées personnalisées',()=>{
   assert.match(bundle.html,/prefers-reduced-motion/);
   assert.match(bundle.html,/Les gérants de café/);
   assert.equal(bundle.ideas.length,5);
-  assert.deepEqual(bundle.prompts.map(p=>p.title),['Améliorer la page','Intégrer Stripe','Intégrer Supabase']);
+  assert.equal(bundle.plan.length,4);
+  assert.deepEqual(bundle.prompts.map(p=>p.title),['Améliorer la page','Intégrer Stripe','Intégrer l’API OpenAI','Intégrer Supabase']);
 });
 test('Le droit d’accès dépend du paiement et de l’état de la formule',()=>{
   assert.equal(paidStudio(payment),true);
@@ -45,10 +50,15 @@ test('Le studio ne livre pas le contenu avant paiement et fournit un HTML après
   Object.assign(process.env,vars);
   t.after(()=>{for(const [k,v] of Object.entries(original)) if(v===undefined) delete process.env[k]; else process.env[k]=v;});
   let paid=false;
-  t.mock.method(globalThis,'fetch',async input=>{
+  let brief=project;
+  t.mock.method(globalThis,'fetch',async (input,options)=>{
     const url=new URL(input);
     if(url.pathname==='/auth/v1/user') return Response.json(user);
-    if(url.pathname==='/rest/v1/studio_launches') return Response.json([{brief:project,test_checkout:payment.id}]);
+    if(url.pathname==='/rest/v1/studio_launches'){
+      if(options?.method==='POST') brief=JSON.parse(options.body).brief;
+      return Response.json([{brief,test_checkout:payment.id}]);
+    }
+    if(url.pathname==='/rest/v1/studio_ai_outputs') return Response.json([]);
     if(url.hostname==='api.stripe.com') return Response.json({...payment,payment_status:paid?'paid':'unpaid'});
     assert.fail('Appel non prévu');
   });
@@ -61,9 +71,64 @@ test('Le studio ne livre pas le contenu avant paiement et fournit un HTML après
   paid=true;
   const unlocked=await (await studio.fetch(req())).json();
   assert.equal(unlocked.unlocked,true);
-  assert.equal(unlocked.bundle.ideas.length,5);
+  assert.equal('bundle' in unlocked,false);
+  assert.equal((await studio.fetch(req('?download=html'))).status,409);
+  const launch=new Request('https://www.trndysaas.com/api/studio?action=launch',{
+    method:'POST',headers:{authorization:'Bearer demo-session','Content-Type':'application/json'},body:JSON.stringify(setup),
+  });
+  const launched=await (await studio.fetch(launch)).json();
+  assert.equal(launched.bundle.ideas.length,5);
+  assert.equal(launched.project.setup.price,'29');
   const file=await studio.fetch(req('?download=html'));
   assert.equal(file.status,200);
   assert.match(file.headers.get('content-disposition'),/equipe-cafe\.html/);
   assert.match(await file.text(),/Équipe Café/);
+});
+
+test('Les six réponses produisent une simulation arithmétique et 30 scripts',()=>{
+  assert.equal(sanitizeSetup({...setup,goal:50001}),null);
+  assert.equal(sanitizeSetup({...setup,goal:''}),null);
+  assert.equal(sanitizeSetup({...setup,price:'10'}),null);
+  assert.deepEqual(scenario(sanitizeSetup(setup)),{target:8000,monthly:3000,daily:100,clients:276});
+  assert.equal(scriptBatch(project).length,30);
+  assert.notEqual(scriptBatch(project,'démo Salon')[0].script,scriptBatch(project)[0].script);
+});
+
+test('Une seule génération OpenAI est autorisée et la sortie est échappée dans le HTML',async t=>{
+  const previous=process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY='sk-testing';
+  t.after(()=>{if(previous===undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY=previous;});
+  let reserved=false,cached=null,calls=0;
+  const copy={headline:'Réserve <script>vite</script>',intro:'Facilite les réservations.',section:'L’essentiel',point1:'Ouvre une plage',point2:'Invite ton public',point3:'Recueille les retours'};
+  t.mock.method(globalThis,'fetch',async (input,options)=>{
+    const url=new URL(input);
+    if(url.pathname==='/rest/v1/studio_ai_reservations'){
+      if(reserved) return new Response(null,{status:409});
+      reserved=true;
+      return new Response(null,{status:201});
+    }
+    if(url.pathname==='/rest/v1/studio_ai_outputs'){
+      if(options.method==='POST'){cached=JSON.parse(options.body);return new Response(null,{status:201});}
+      return Response.json(cached?[cached]:[]);
+    }
+    if(url.hostname==='api.openai.com'){
+      calls++;
+      const body=JSON.parse(options.body);
+      assert.equal(body.model,model);
+      assert.equal(body.max_output_tokens,maxOutputTokens);
+      assert.equal(body.store,false);
+      return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(copy)}]}]});
+    }
+    assert.fail('Appel inattendu');
+  });
+  const settings={supabaseUrl:'https://studio.example'};
+  const account={user,headers:{}};
+  const brief=cleanBrief({...project,setup});
+  const results=await Promise.all([generateCopy(settings,account,brief),generateCopy(settings,account,brief)]);
+  assert.equal(calls,1);
+  assert(results.some(result=>result.source==='openai'));
+  const cachedResult=await generateCopy(settings,account,brief);
+  assert.equal(cachedResult.source,'openai');
+  assert.equal(calls,1);
+  assert.match(siteBundle(brief,cachedResult.copy).html,/&lt;script&gt;vite&lt;\/script&gt;/);
 });

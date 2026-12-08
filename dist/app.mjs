@@ -4,7 +4,7 @@ import {bindJourney, journeyLength, profileFromJourney, renderJourney} from './j
 import {animateIdeas, landing, uiText} from './landing.mjs';
 import {animateQuestionTitle, answerCard, showAnswer} from './question-motion.mjs';
 import {mountStudio} from './studio.mjs';
-import {accountReady, client, cloudProgress, googleSignIn, initAccount, saveProgress, session, signOutAccount} from './account.mjs';
+import {accountReady, client, cloudProgress, googleSignIn, initAccount, saveProgress, session, signOutAccount, supportEmail, paymentMode} from './account.mjs';
 
 const storageKey = 'trendysaas.v1';
 const main = document.querySelector('#main');
@@ -122,7 +122,9 @@ function bindSpace() {
 function legal(route) {
   const refund = route==='remboursement';
   return `<section class="flow narrow"><article class="card space-card"><p class="eyebrow">TrndySaaS · Version privée</p><h1>${refund?'Conditions de remboursement':'Mentions légales'}</h1>
-  ${refund?`<p class="lead">La prévisualisation du site est gratuite. Le fichier HTML et les ressources du studio sont inclus dans les formules payantes.</p><h2>Garantie de 48 heures envisagée</h2><p>La maquette présente une garantie sous conditions. Les critères, le délai de demande et le mode de remboursement seront publiés avant toute vente.</p>`:`<p class="lead">TrndySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier sont gardés dans ton navigateur. Si tu utilises la sauvegarde dans ton compte Google, une copie est enregistrée dans Supabase et reste associée à ton compte. Le studio conserve aussi le brief de ton site et une référence à ta session Stripe pour vérifier ton accès. Les coordonnées de carte sont saisies sur Stripe.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
+  ${refund?`<p class="lead">La prévisualisation du site est gratuite. Le fichier HTML et les ressources du studio sont inclus dans les formules payantes.</p><h2>Livraison du site et du plan d’action</h2>${paymentMode==='live'&&supportEmail?
+    `<p>Si l’un de ces éléments manque, écris à <a href="mailto:${escape(supportEmail)}">${escape(supportEmail)}</a> dans les 48 h après paiement, avec la référence de ta commande. Le délai de crédit dépend du moyen de paiement.</p>`:
+    '<p>Stripe fonctionne en mode test. Les conditions et le contact de la garantie seront affichés à l’ouverture des paiements réels.</p>'}`:`<p class="lead">TrndySaaS est un outil de préparation de projets de micro-SaaS.</p><h2>Données du parcours</h2><p>Les réponses, le prénom facultatif, la progression et le dossier sont gardés dans ton navigateur. Si tu utilises la sauvegarde dans ton compte Google, une copie est enregistrée dans Supabase et reste associée à ton compte. Le studio conserve aussi le brief de ton site et une référence à ta session Stripe pour vérifier ton accès. Si OpenAI est activé, le nom du projet, son public et sa description sont envoyés pour rédiger les textes de la page. Les coordonnées de carte sont saisies sur Stripe.</p><h2>Exemples et simulations</h2><p>Les idées sont éditoriales et la projection repose sur des hypothèses. Les notifications de paiement illustrent l’interface et les marques citées désignent des outils que tu peux utiliser. Les informations de l’éditeur seront complétées avant une ouverture commerciale.</p>`}
   <a class="button secondary" href="#accueil">Retour à l’accueil</a></article></section>`;
 }
 
@@ -344,7 +346,7 @@ window.addEventListener('hashchange',()=>render());
 render(Boolean(location.hash));
 void initAccount(message=>{
   if(message) accountNotice=message;
-  if(['#espace','#studio','#parcours'].includes(location.hash)) render(false);
+  if(['#espace','#studio','#parcours','#remboursement'].includes(location.hash)) render(false);
   else {
     signOut.hidden=!session && (state.journey.signedOut || !state.journey.nickname?.trim());
   }

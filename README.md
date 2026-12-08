@@ -25,3 +25,11 @@ Le projet reste en mode test avec `STRIPE_TEST_SECRET_KEY`. Pour activer les enc
 ## Vérifications avant livraison
 
 Lancer `npm test`. Sur une instance Stripe en test : créer un projet avec Google, vérifier que l’export est bloqué, revenir de Checkout, recharger le studio, télécharger le fichier HTML et ouvrir le portail pour un abonnement. N’utiliser qu’une carte de test.
+
+### Parcours après paiement et OpenAI
+
+Après confirmation Stripe, le compte choisit une idée, répond à six questions et lance la construction du site. Le tableau de bord affiche une simulation de chiffre d’affaires et le nombre de clients nécessaires. Les préférences PayPal, Revolut, BoursoBank et Pixpay ne créent aucune connexion à un compte bancaire.
+
+Ajouter `OPENAI_API_KEY` comme variable sensible dans Vercel (Production), puis redéployer. Un appel maximum par compte authentifié ayant payé est réservé atomiquement dans Supabase. Le modèle fixe est `gpt-5.4-mini-2026-03-17`, sans outil, avec 1 400 tokens de sortie au maximum. Le corps de la requête est borné à 5 000 octets. Avec les tarifs publics standard de 0,75 USD / million de tokens en entrée et 4,50 USD / million en sortie, le coût maximum estimé reste sous 0,02 USD par compte (hors taxes et selon les tarifs du fournisseur), en comptant une marge d'encadrement. Le HTML est généré par le serveur à partir de textes échappés. Une clé absente ou un échec OpenAI donne un site à partir du modèle local et n’autorise aucun second appel automatique.
+
+Ajouter `STUDIO_SUPPORT_EMAIL` pour afficher le contact de remboursement en mode réel. Les formules supérieures livrent des scripts vidéo, prêts à adapter. Le studio ne produit pas de fichiers vidéo et ne fournit pas de suivi humain. Marques affichées comme choix de préférence. PayPal et Revolut proviennent de Simple Icons, BoursoBank et Pixpay de leurs sites officiels.
