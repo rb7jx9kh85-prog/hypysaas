@@ -18,10 +18,22 @@ export async function verifiedSession(settings, account, id) {
 }
 
 export function paidStudio(checkout) {
-  if(checkout?.payment_status!=='paid'||checkout.status!=='complete') return false;
-  const plan=plans[checkout.metadata.plan];
-  if(checkout.currency!=='eur'||checkout.amount_total!==plan.amount) return false;
+  if(checkout?.status!=='complete') return false;
+  const plan=Object.hasOwn(plans,checkout.metadata?.plan)?plans[checkout.metadata.plan]:null;
+  if(!plan||checkout.currency!=='eur') return false;
+
+  const total=checkout.amount_total;
+  const discount=checkout.total_details?.amount_discount;
+  // The subtotal and discount come from the server-retrieved Stripe session, not the browser.
+  const discounted=checkout.allow_promotion_codes===true && checkout.amount_subtotal===plan.amount &&
+    Number.isSafeInteger(total) && total>=0 && Number.isSafeInteger(discount) &&
+    discount>0 && discount<=plan.amount && total===plan.amount-discount;
+  if(total!==plan.amount&&!discounted) return false;
+  const free=discounted&&total===0;
+  if(checkout.payment_status!=='paid'&&!(free&&checkout.payment_status==='no_payment_required')) return false;
   if(plan.interval) return checkout.mode==='subscription' && checkout.subscription?.status==='active';
+  if(checkout.mode!=='payment') return false;
+  if(free) return checkout.payment_intent==null;
   const charge=checkout.payment_intent?.latest_charge;
-  return checkout.mode==='payment' && charge?.paid===true && !charge.refunded && !charge.disputed;
+  return charge?.paid===true && !charge.refunded && !charge.disputed;
 }
